@@ -450,8 +450,18 @@ func TestJoyClawSyntheticSourceVsTranslatedFields(t *testing.T) {
 	if rec.SessionID != s.ID || rec.DisplayName == "" {
 		t.Errorf("sessions.json index = %+v", rec)
 	}
+	// Negative guard for the documented decision "Title index is not
+	// consumed" (docs/registry/joyclaw.md): a soft Logf here had no
+	// discriminating power — a future wiring of displayName (or the equal
+	// session_info name) into session.Title still passed. Both promotions
+	// must now fail the test; the positive counterpart (the row title is
+	// derived from the first user message) is asserted end-to-end by
+	// TestJoyClawSessionIsIndexedFromTheRegistry in internal/index.
 	if s.Title == rec.DisplayName {
-		t.Logf("note: displayName is not promoted to session.Title by parsePiShaped (title = %q)", s.Title)
+		t.Errorf("sessions.json displayName promoted to session.Title (%q): the title index is not consumed", s.Title)
+	}
+	if s.Title != "" {
+		t.Errorf("joyclaw reader set Title = %q, want empty; titles come from sessionRowTitle at index time, not from the store", s.Title)
 	}
 }
 

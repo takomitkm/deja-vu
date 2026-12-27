@@ -18,6 +18,7 @@ func TestJoyClawSessionIsIndexedFromTheRegistry(t *testing.T) {
 	path := filepath.Join(root, "main", "sessions", id+".jsonl")
 	body := strings.Join([]string{
 		`{"type":"session","version":3,"id":"` + id + `","timestamp":"2026-12-27T10:00:00Z","cwd":"/workspace/joyclaw-demo"}`,
+		`{"type":"session_info","id":"si1","parentId":null,"timestamp":"2026-12-27T10:00:01Z","name":"Synthetic index title"}`,
 		`{"type":"message","id":"u1","parentId":null,"timestamp":"2026-12-27T10:00:01Z","message":{"role":"user","content":[{"type":"text","text":"synthetic joyclaw recall needle"}]}}`,
 		`{"type":"message","id":"a1","parentId":"u1","timestamp":"2026-12-27T10:00:02Z","message":{"role":"assistant","content":[{"type":"text","text":"synthetic joyclaw recall answer"}]}}`,
 	}, "\n") + "\n"
@@ -31,5 +32,18 @@ func TestJoyClawSessionIsIndexedFromTheRegistry(t *testing.T) {
 	}
 	if meta.Path != path {
 		t.Fatalf("indexed path = %q, want %q", meta.Path, path)
+	}
+	// Positive counterpart to the negative guards in sources
+	// TestJoyClawSyntheticSourceVsTranslatedFields ("the title index is not
+	// consumed"): the row title is not blank — sessionRowTitle derives it
+	// from the first user message at index time. A guard test (it passes on
+	// HEAD and before it): it fails if the pi reader starts promoting
+	// sessions.json displayName or session_info name into session.Title,
+	// because sessionRowTitle then takes that value over the derived one.
+	if want := "synthetic joyclaw recall needle"; meta.Title != want {
+		t.Errorf("indexed title = %q, want the derived first user message %q", meta.Title, want)
+	}
+	if meta.AgentTitle {
+		t.Errorf("indexed AgentTitle = true, want false: the session has a user turn")
 	}
 }
