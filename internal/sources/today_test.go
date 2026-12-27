@@ -171,7 +171,7 @@ func todayBaseEntries() []sstEntry {
 	segmentFresh := todaySegmentValue(todayFixtureConv2, "seg-2", false)
 	// Non-message record with a cache-shaped body must not be read as a turn.
 	cache := vobj(vk("buster", encodeV8String("synthetic")), vk("timestamp", encodeV8Double(1792575407000)))
-	encode := func(v []byte) []byte { return encodeSSV(v) }
+	encode := encodeSSV
 	return []sstEntry{
 		{userKey: idbTestStringKey("m-a1"), seq: 10, value: encode(turn1)},
 		{userKey: idbTestStringKey("m-u2"), seq: 11, value: encode(user2)},

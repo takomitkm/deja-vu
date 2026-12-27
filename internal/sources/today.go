@@ -571,10 +571,8 @@ func todaySessions(records []idbRecord, dir string, stats *todayStats) []model.S
 }
 
 func todayFirstLine(s string) string {
-	if i := strings.IndexByte(s, '\n'); i >= 0 {
-		return strings.TrimSpace(s[:i])
-	}
-	return strings.TrimSpace(s)
+	first, _, _ := strings.Cut(s, "\n")
+	return strings.TrimSpace(first)
 }
 
 // parseTodayStore reads one IndexedDB LevelDB directory into sessions. An
