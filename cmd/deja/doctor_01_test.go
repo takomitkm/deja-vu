@@ -1904,6 +1904,12 @@ func TestDoctorJSONGolden(t *testing.T) {
 	// Doubao Desktop's user data directory normalises across macOS and Windows to ~/.config/Doubao.
 	got = strings.ReplaceAll(got, "<tmp>/home/Library/Application Support/Doubao", "<tmp>/home/.config/Doubao")
 	got = strings.ReplaceAll(got, "<tmp>/home/AppData/Local/Doubao/User Data", "<tmp>/home/.config/Doubao")
+	// AutoClaw's three channel user-data directories normalise across macOS and
+	// Windows to the posix ~/.config spelling the golden keeps.
+	for _, channel := range []string{"AutoClaw", "AutoClaw-official", "AutoClaw-oversea-official"} {
+		got = strings.ReplaceAll(got, "<tmp>/home/Library/Application Support/"+channel, "<tmp>/home/.config/"+channel)
+		got = strings.ReplaceAll(got, "<tmp>/home/AppData/Roaming/"+channel, "<tmp>/home/.config/"+channel)
+	}
 	// The 4.x store's platform-specific data directory is normalised to the
 	// Linux spelling the golden keeps. On Windows Roaming is a second root.
 	for _, platform := range []string{

@@ -631,6 +631,9 @@ func detectLocalHarnessRoots(sig *benchHarnessSignals) {
 	if slices.ContainsFunc(sources.CodexRoots(), statExists) {
 		sig.detected["codex"] = true
 	}
+	if slices.ContainsFunc(sources.AutoClawRoots(), statExists) {
+		sig.detected["autoclaw"] = true
+	}
 	for _, pair := range []struct {
 		name string
 		path string

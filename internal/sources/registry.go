@@ -1082,6 +1082,20 @@ func harnessTable() []Harness { //nolint:funlen // one entry per supported harne
 			}},
 		},
 		{
+			// AutoClaw (Zhipu zwork desktop): one WAL SQLite store per account
+			// holding work_sessions, work_runs and neutral_session_entries.
+			// Entries are materialised projections of assistant turns, so the
+			// reader folds them back to one message per turn.
+			Name: "autoclaw", Load: LoadAutoClaw, Files: AutoClawDBs,
+			Kinds: []FileKind{{
+				Name:      "autoclaw",
+				dbBacked:  true,
+				Match:     IsAutoClawDB,
+				Parse:     dbParse(ParseAutoClawDB, ParseAutoClawDBSince),
+				ParseFrom: dbParseFrom(ParseAutoClawDB, ParseAutoClawDBSince),
+			}},
+		},
+		{
 			// deja's own notes, and the entries committed in the .deja/ of
 			// the repositories deja has been run in. A repo file is read
 			// whole: a merge or a deleted line rewrites it.
