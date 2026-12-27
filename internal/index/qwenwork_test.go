@@ -62,8 +62,8 @@ func TestQwenWorkIndexesCanonicalSQLiteStore(t *testing.T) {
 		t.Fatalf("build qwenwork store: %v: %s", seedErr, out)
 	}
 	dir := filepath.Join(tmp, "idx")
-	if err := Ensure(dir, "", true, nil); err != nil {
-		t.Fatal(err)
+	if ensureErr := Ensure(dir, "", true, nil); ensureErr != nil {
+		t.Fatal(ensureErr)
 	}
 	metas := sessionsOf(t, dir, "qwenwork")
 	if len(metas) != 1 {
