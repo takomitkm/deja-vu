@@ -28,6 +28,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -677,9 +678,9 @@ func todayFirstDatedMessage(msgs []model.Message) time.Time {
 }
 
 func todayLastDatedMessage(msgs []model.Message) time.Time {
-	for i := len(msgs) - 1; i >= 0; i-- {
-		if !msgs[i].Time.IsZero() {
-			return msgs[i].Time
+	for _, m := range slices.Backward(msgs) {
+		if !m.Time.IsZero() {
+			return m.Time
 		}
 	}
 	return time.Time{}

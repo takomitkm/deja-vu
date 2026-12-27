@@ -751,7 +751,7 @@ func TestTodaySegmentOrderValidationAndFallback(t *testing.T) {
 		{key: "k-nan", id: "m-nan", cursor: "c-nan", text: "synthetic NaN order", order: encodeV8Double(math.NaN()), at: 1792575405000},
 		{key: "k-valid", id: "m-valid", cursor: "c-valid", text: "synthetic valid order", order: encodeV8Double(1), at: 1792575401500},
 	}
-	var entries []sstEntry
+	entries := make([]sstEntry, 0, len(specs))
 	for i, s := range specs {
 		v := todayMessageOrdered(s.id, "conv-order", "user", s.cursor, s.order, s.at, s.at, true, todayTextPart(s.text))
 		entries = append(entries, sstEntry{userKey: idbTestStringKey(s.key), seq: uint64(i + 1), value: encodeSSV(v)})
@@ -775,7 +775,7 @@ func TestTodaySegmentOrderValidationAndFallback(t *testing.T) {
 	}
 	for i, w := range want {
 		if s.Messages[i].Text != w {
-			var got []string
+			got := make([]string, 0, len(s.Messages))
 			for _, m := range s.Messages {
 				got = append(got, m.Text)
 			}
