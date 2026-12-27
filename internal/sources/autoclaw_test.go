@@ -345,7 +345,7 @@ func TestAutoClawRootOverrides(t *testing.T) {
 
 // autoclawHermeticEnv pins the platform user-data bases (and clears the
 // overrides) so the default channel roots resolve under a temp directory.
-func autoclawHermeticEnv(t *testing.T) (string, []string) {
+func autoclawHermeticEnv(t *testing.T) []string {
 	t.Helper()
 	tmp := t.TempDir()
 	home := filepath.Join(tmp, "home")
@@ -359,7 +359,7 @@ func autoclawHermeticEnv(t *testing.T) (string, []string) {
 	if len(roots) != 3 {
 		t.Fatalf("AutoClawRoots = %v, want the three channel roots", roots)
 	}
-	return tmp, roots
+	return roots
 }
 
 // Discovery spans all three channel roots: every account store and legacy
@@ -367,7 +367,7 @@ func autoclawHermeticEnv(t *testing.T) (string, []string) {
 // each root, siblings outside the three channels are rejected, and the order
 // stays newest-first with a path tie-break.
 func TestAutoClawScansAllChannelRoots(t *testing.T) {
-	_, roots := autoclawHermeticEnv(t)
+	roots := autoclawHermeticEnv(t)
 	keyA := "2f3cf10033b5a7454543191655ee4e63638054f200bd984615deb1bfdec12c23"
 	keyB := "7e82c591b451d576d511b8adfcbbd440bbc0db00a1a7a4b6b1749070aa55ede5"
 	rootA, rootB := roots[0], roots[2]
@@ -445,7 +445,7 @@ func TestAutoClawCorruptRootDoesNotBlockSecondRoot(t *testing.T) {
 	}
 	ResetSQLite3Probe()
 	t.Cleanup(ResetSQLite3Probe)
-	_, roots := autoclawHermeticEnv(t)
+	roots := autoclawHermeticEnv(t)
 	keyBad := "2f3cf10033b5a7454543191655ee4e63638054f200bd984615deb1bfdec12c23"
 	keyGood := "7e82c591b451d576d511b8adfcbbd440bbc0db00a1a7a4b6b1749070aa55ede5"
 	badDB := filepath.Join(roots[0], "accounts", keyBad, "runtime", "runtime.sqlite")
