@@ -38,6 +38,15 @@
       "indexed_sessions": 0
     },
     {
+      "name": "officeace",
+      "state": "missing",
+      "paths": [
+        "<tmp>/officeace/data"
+      ],
+      "files": 0,
+      "indexed_sessions": 0
+    },
+    {
       "name": "trae",
       "state": "missing",
       "paths": [

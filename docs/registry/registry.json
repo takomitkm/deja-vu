@@ -3408,7 +3408,78 @@
           "note": "internal/sources/teleagent.go reads the per-account OpenCode-schema stores"
         }
       }
-    },    {
+    },
+    {
+      "id": "officeace",
+      "store_paths": [
+        "${OFFICE_CLAW_DATA_DIR:-~/.office-claw}/runtime/data/conversation-events/<sha256(threadId)>/<lo>-<hi>.json",
+        "${OFFICE_CLAW_DATA_DIR:-~/.office-claw}/runtime/data/conversation-events/<sha256(threadId)>/thread.json",
+        "${OFFICE_CLAW_DATA_DIR:-~/.office-claw}/runtime/data/storage.sqlite",
+        "${DEJA_OFFICEACE_ROOT}/conversation-events/<sha256(threadId)>/<lo>-<hi>.json",
+        "~/.office-claw/data/conversation-events/<sha256(threadId)>/<lo>-<hi>.json"
+      ],
+      "format_kind": "json-event-shards-plus-sqlite-metadata",
+      "fixture_paths": [
+        "fixtures/registry/officeace/conversation-events/cc4069f31f45185b610661bd19290bba7daa8130b9902329b58d4ac551020363/1-4.json",
+        "fixtures/registry/officeace/conversation-events/cc4069f31f45185b610661bd19290bba7daa8130b9902329b58d4ac551020363/5-9.json",
+        "fixtures/registry/officeace/storage.sqlite.sql"
+      ],
+      "parser_source": "internal/sources/officeace.go",
+      "last_verified": "2026-12-27",
+      "display_name": "OfficeAce",
+      "capabilities": {
+        "mcp": false,
+        "auto": false,
+        "skill": false,
+        "command": false,
+        "resume": false,
+        "handoff": "paste",
+        "prereq": ""
+      },
+      "gaps": {
+        "mcp": {
+          "state": "blocked",
+          "why": "OfficeAce Desktop has no MCP client to register deja's server with; its conversations are still indexed and searchable from every other agent deja serves",
+          "source": "OfficeAce 1.13.0 (Electron 45.1.0) install inspection"
+        },
+        "auto": {
+          "state": "blocked",
+          "why": "the desktop app exposes no hook surface, so recall cannot be wired into its turns; sessions still answer through the MCP server and the index",
+          "source": "OfficeAce 1.13.0 (Electron 45.1.0) install inspection"
+        },
+        "skill": {
+          "state": "blocked",
+          "why": "the desktop app has no agent-loadable skill catalogue a third party can install into; deja reads its event shards",
+          "source": "OfficeAce 1.13.0 (Electron 45.1.0) install inspection"
+        },
+        "command": {
+          "state": "blocked",
+          "why": "the desktop app has no user-definable slash commands to register /deja with",
+          "source": "OfficeAce 1.13.0 (Electron 45.1.0) install inspection"
+        },
+        "resume": {
+          "state": "impossible",
+          "why": "the desktop app has no CLI that reopens one past thread by id, so there is no command to hand back for resuming a session",
+          "source": "OfficeAce 1.13.0 (Electron 45.1.0) install inspection"
+        }
+      },
+      "surfaces": {
+        "digest": {"status": "no", "proof": "blocked", "note": "the desktop app has no prompt log or status surface a hook could serve a digest into"},
+        "prompt": {"status": "no", "proof": "blocked", "note": "there is no UserPromptSubmit hook to serve recall on; the app exposes no hook runner"},
+        "pre_tool": {"status": "no", "proof": "blocked", "note": "no PreToolUse hook exists, so a file or command decision cannot reach the model before it acts"},
+        "failure": {"status": "no", "proof": "blocked", "note": "no PostToolUse hook exists, so a failed command cannot be answered from past runs"},
+        "compaction_reset": {"status": "no", "proof": "blocked", "note": "the app has no compaction hook to observe"},
+        "compaction_capture": {"status": "no", "proof": "blocked", "note": "no hook surface to capture a compaction event from"},
+        "compaction_packet": {"status": "no", "proof": "blocked", "note": "no hook surface to deliver a compaction packet through"},
+        "mcp": {"status": "no", "proof": "blocked", "note": "the app has no MCP client to register deja's server with; its history is searchable from every other agent"},
+        "handoff": {"status": "partial", "proof": "stand", "note": "paste only: the desktop app has no CLI to reopen a session, so deja prints the packet to paste"},
+        "session_end": {"status": "no", "proof": "blocked", "note": "no SessionEnd hook exists to deliver a handoff or digest at"},
+        "rules": {"status": "no", "proof": "blocked", "note": "the app reads no third-party rules file a deja installer can write"},
+        "statusline": {"status": "no", "proof": "blocked", "note": "the desktop app has no status line a third party can write to"},
+        "reader": {"status": "yes", "proof": "fixture", "note": "internal/sources/officeace.go reads sequence-numbered event shards and SQLite thread metadata"}
+      }
+    },
+    {
       "id": "omnigent",
       "store_paths": [
         "${OMNIGENT_DATA_DIR:-~/.omnigent}/chat.db",

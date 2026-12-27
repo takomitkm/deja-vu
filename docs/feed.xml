@@ -22,7 +22,7 @@
     <id>https://vshulcz.github.io/deja-vu/</id>
     <link rel="alternate" type="text/html" href="https://vshulcz.github.io/deja-vu/"></link>
     <updated>2026-12-24T00:00:00Z</updated>
-    <summary>Shared local memory, session history search, cross-agent handoff, and uncommitted code recovery across 55 coding agents (Claude Code, Codex, Cursor, OpenCode, Gemini CLI, OpenClaw and 49 more agents). One Go binary, zero LLM calls.</summary>
+    <summary>Shared local memory, session history search, cross-agent handoff, and uncommitted code recovery across 56 coding agents (Claude Code, Codex, Cursor, OpenCode, Gemini CLI, OpenClaw and 50 more agents). One Go binary, zero LLM calls.</summary>
   </entry>
   <entry>
     <title>AI Coding Memory Benchmarks: 97.2% LongMemEval — deja-vu</title>
@@ -32,11 +32,11 @@
     <summary>Reproducible benchmarks: 97.2% R@5 on LongMemEval-S (500q), 91.4% R@5 on LoCoMo, 13.6s build on 19,195 sessions, and 52,815 vs 103,443 real-task tokens.</summary>
   </entry>
   <entry>
-    <title>Claude Code, Codex, Cursor and 52 more agents — deja-vu</title>
+    <title>Claude Code, Codex, Cursor and 53 more agents — deja-vu</title>
     <id>https://vshulcz.github.io/deja-vu/guide/harnesses.html</id>
     <link rel="alternate" type="text/html" href="https://vshulcz.github.io/deja-vu/guide/harnesses.html"></link>
     <updated>2026-12-24T00:00:00Z</updated>
-    <summary>The fifty-five coding agents deja indexes today, where each stores its history, and how to add a new one.</summary>
+    <summary>The fifty-six coding agents deja indexes today, where each stores its history, and how to add a new one.</summary>
   </entry>
   <entry>
     <title>Add memory to aider: its read-only context — deja-vu</title>
@@ -92,14 +92,14 @@
     <id>https://vshulcz.github.io/deja-vu/guide/compare.html</id>
     <link rel="alternate" type="text/html" href="https://vshulcz.github.io/deja-vu/guide/compare.html"></link>
     <updated>2026-12-23T00:00:00Z</updated>
-    <summary>Compare deja-vu (97.2% R@5 LongMemEval-S, 55 agents) against claude-mem, MemPalace, agentmemory, Mem0, Letta, MCP Memory, CASS, ctx, and agentsview.</summary>
+    <summary>Compare deja-vu (97.2% R@5 LongMemEval-S, 56 agents) against claude-mem, MemPalace, agentmemory, Mem0, Letta, MCP Memory, CASS, ctx, and agentsview.</summary>
   </entry>
   <entry>
     <title>Open-source Mem0 alternative for coding agents — deja-vu</title>
     <id>https://vshulcz.github.io/deja-vu/guide/mem0-alternative.html</id>
     <link rel="alternate" type="text/html" href="https://vshulcz.github.io/deja-vu/guide/mem0-alternative.html"></link>
     <updated>2026-12-23T00:00:00Z</updated>
-    <summary>Local session memory across Claude Code, Codex, Cursor and 50 other agents from existing transcripts, with no LLM key, cloud API, or Docker stack.</summary>
+    <summary>Local session memory across Claude Code, Codex, Cursor and 51 other agents from existing transcripts, with no LLM key, cloud API, or Docker stack.</summary>
   </entry>
   <entry>
     <title>支持 Codex、Cursor、opencode 的 claude-mem 替代方案 — deja-vu</title>
@@ -134,7 +134,7 @@
     <id>https://vshulcz.github.io/deja-vu/guide/where-sessions-are-stored.html</id>
     <link rel="alternate" type="text/html" href="https://vshulcz.github.io/deja-vu/guide/where-sessions-are-stored.html"></link>
     <updated>2026-12-22T00:00:00Z</updated>
-    <summary>Exact macOS, Linux, and Windows transcript paths across 55 coding agents (~/.claude/projects, ~/.codex/sessions, Cursor state.vscdb) and how to search them.</summary>
+    <summary>Exact macOS, Linux, and Windows transcript paths across 56 coding agents (~/.claude/projects, ~/.codex/sessions, Cursor state.vscdb) and how to search them.</summary>
   </entry>
   <entry>
     <title>Recover Context After Claude Code Compaction — deja-vu</title>
@@ -155,7 +155,7 @@
     <id>https://vshulcz.github.io/deja-vu/guide/basic-memory-alternative.html</id>
     <link rel="alternate" type="text/html" href="https://vshulcz.github.io/deja-vu/guide/basic-memory-alternative.html"></link>
     <updated>2026-12-21T00:00:00Z</updated>
-    <summary>Automatic session-history recall across Claude Code, Codex, Cursor and 50 other agents from existing transcripts, with no Markdown notes to maintain by hand.</summary>
+    <summary>Automatic session-history recall across Claude Code, Codex, Cursor and 51 other agents from existing transcripts, with no Markdown notes to maintain by hand.</summary>
   </entry>
   <entry>
     <title>Claude Code MEMORY.md 200-line limit — deja-vu</title>
@@ -190,7 +190,7 @@
     <id>https://vshulcz.github.io/deja-vu/guide/find-a-session.html</id>
     <link rel="alternate" type="text/html" href="https://vshulcz.github.io/deja-vu/guide/find-a-session.html"></link>
     <updated>2026-12-21T00:00:00Z</updated>
-    <summary>Search past chat history across Claude Code, Codex, Cursor and 50 other agents by the error string, function name, file path or flag you remember.</summary>
+    <summary>Search past chat history across Claude Code, Codex, Cursor and 51 other agents by the error string, function name, file path or flag you remember.</summary>
   </entry>
   <entry>
     <title>Add memory to Amp: every agent&#39;s sessions — deja-vu</title>
@@ -218,14 +218,14 @@
     <id>https://vshulcz.github.io/deja-vu/guide/memory-for-claude-code.html</id>
     <link rel="alternate" type="text/html" href="https://vshulcz.github.io/deja-vu/guide/memory-for-claude-code.html"></link>
     <updated>2026-12-21T00:00:00Z</updated>
-    <summary>Give Claude Code automatic recall across 55 coding agents: 7 settings.json hooks, 477-token MCP server, Git team memory, and 97.2% R@5 LongMemEval-S.</summary>
+    <summary>Give Claude Code automatic recall across 56 coding agents: 7 settings.json hooks, 477-token MCP server, Git team memory, and 97.2% R@5 LongMemEval-S.</summary>
   </entry>
   <entry>
     <title>Add memory to Claw Code: search past sessions — deja-vu</title>
     <id>https://vshulcz.github.io/deja-vu/guide/memory-for-claw-code.html</id>
     <link rel="alternate" type="text/html" href="https://vshulcz.github.io/deja-vu/guide/memory-for-claw-code.html"></link>
     <updated>2026-12-21T00:00:00Z</updated>
-    <summary>Claw Code writes session logs under ~/.claw/sessions and cannot search old runs. deja indexes them locally alongside the other fifty-four agents.</summary>
+    <summary>Claw Code writes session logs under ~/.claw/sessions and cannot search old runs. deja indexes them locally alongside the other fifty-five agents.</summary>
   </entry>
   <entry>
     <title>Add memory to Cline: every agent&#39;s sessions — deja-vu</title>
@@ -267,7 +267,7 @@
     <id>https://vshulcz.github.io/deja-vu/guide/memory-for-codex.html</id>
     <link rel="alternate" type="text/html" href="https://vshulcz.github.io/deja-vu/guide/memory-for-codex.html"></link>
     <updated>2026-12-21T00:00:00Z</updated>
-    <summary>Wire Codex CLI to 55 coding agents&#39; local transcripts via ~/.codex/config.toml MCP and ~/.codex/hooks.json (/hooks approval), with zero LLM or API keys.</summary>
+    <summary>Wire Codex CLI to 56 coding agents&#39; local transcripts via ~/.codex/config.toml MCP and ~/.codex/hooks.json (/hooks approval), with zero LLM or API keys.</summary>
   </entry>
   <entry>
     <title>Add memory to Command Code: past sessions — deja-vu</title>

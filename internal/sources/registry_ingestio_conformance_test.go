@@ -154,6 +154,15 @@ func ingestioConformanceSpecs() map[string]ingestioKindSpec {
 				return root, filepath.Join("bucket", "sess", "history.jsonl"), ""
 			},
 		},
+		"officeace/officeace": {
+			setup: func(t *testing.T, tmp string) (string, string, string) {
+				t.Helper()
+				data := filepath.Join(tmp, "officeace", "data")
+				t.Setenv("DEJA_OFFICEACE_ROOT", data)
+				t.Setenv("OFFICE_CLAW_DATA_DIR", "")
+				return data, filepath.Join(officeAceEventsDir, "synthetic-hash", "1-10.json"), filepath.Join(officeAceEventsDir, "synthetic-hash", "1-10.JSON")
+			},
+		},
 		"doubao/doubao": {
 			setup: func(t *testing.T, tmp string) (string, string, string) {
 				t.Helper()

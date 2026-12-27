@@ -2079,6 +2079,7 @@ func TestFormatRegistryConformance(t *testing.T) {
 		"DEJA_ZENFLOW_ROOT", "DEJA_ZENFLOW_DB", "DEJA_ZENFLOW_INCLUDE_REVIEWER",
 		"DEJA_CLAWCODE_ROOT", "DEJA_CLAWCODE_ROOTS", "CLAW_CONFIG_HOME",
 		"DEJA_ANTE_ROOT", "DEJA_ANTE_ROOTS", "ANTE_HOME",
+		"DEJA_OFFICEACE_ROOT", "OFFICE_CLAW_DATA_DIR",
 	} {
 		t.Setenv(key, "")
 	}
@@ -2233,6 +2234,47 @@ func parseRegistryFixtureIn(t *testing.T, id, path, work string) []model.Session
 		}
 	case "codearts":
 		sessions, err = ParseCodeArtsFile(path)
+	case "officeace":
+		if strings.HasSuffix(path, ".sql") {
+			if !SQLite3Available() {
+				t.Skip("sqlite3 not installed")
+			}
+			sql, readErr := os.ReadFile(path)
+			if readErr != nil {
+				t.Fatal(readErr)
+			}
+			data := filepath.Join(work, "officeace", "data")
+			threadDir := filepath.Join(data, officeAceEventsDir,
+				"cc4069f31f45185b610661bd19290bba7daa8130b9902329b58d4ac551020363")
+			if mkErr := os.MkdirAll(threadDir, 0o755); mkErr != nil {
+				t.Fatal(mkErr)
+			}
+			t.Setenv("DEJA_OFFICEACE_ROOT", data)
+			t.Setenv("OFFICE_CLAW_DATA_DIR", "")
+			db := filepath.Join(data, officeAceDBFile)
+			if out, runErr := exec.CommandContext(t.Context(), "sqlite3", db, string(sql)).CombinedOutput(); runErr != nil {
+				t.Fatalf("create sqlite fixture: %v: %s", runErr, out)
+			}
+			// The database supplies metadata for the fixture's thread; parse
+			// the shard beside it so the sqlite lookup is exercised too.
+			srcDir := filepath.Join(filepath.Dir(path), officeAceEventsDir, filepath.Base(threadDir))
+			for _, name := range []string{"thread.json", "1-4.json", "5-9.json"} {
+				b, rerr := os.ReadFile(filepath.Join(srcDir, name))
+				if rerr != nil {
+					t.Fatal(rerr)
+				}
+				if werr := os.WriteFile(filepath.Join(threadDir, name), b, 0o600); werr != nil {
+					t.Fatal(werr)
+				}
+			}
+			sessions, err = ParseOfficeAceShard(filepath.Join(threadDir, "1-4.json"))
+		} else {
+			// The fixture directory is the data dir itself (it holds
+			// conversation-events/), so pin DEJA_OFFICEACE_ROOT to it.
+			t.Setenv("DEJA_OFFICEACE_ROOT", filepath.Dir(filepath.Dir(filepath.Dir(path))))
+			t.Setenv("OFFICE_CLAW_DATA_DIR", "")
+			sessions, err = ParseOfficeAceShard(path)
+		}
 	case "doubao":
 		sessions, err = ParseDoubaoDir(path)
 	case "reasonix":

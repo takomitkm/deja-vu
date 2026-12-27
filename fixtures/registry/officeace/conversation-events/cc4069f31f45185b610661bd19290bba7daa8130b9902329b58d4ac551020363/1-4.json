@@ -1,0 +1,67 @@
+[
+  {
+    "type": "conversation.event",
+    "protocolVersion": 1,
+    "threadId": "thread_registry_officeace_001",
+    "turnId": "turn-registry-1",
+    "seq": 1,
+    "eventId": "evt-synthetic-001",
+    "timestamp": 1790000001000,
+    "kind": "turn.started",
+    "payload": {
+      "userMessageId": "msg-synthetic-user-1",
+      "content": "Please check the synthetic build fixture",
+      "clientRequestId": "req-synthetic-1",
+      "invocationId": "turn-registry-1"
+    }
+  },
+  {
+    "type": "conversation.event",
+    "protocolVersion": 1,
+    "threadId": "thread_registry_officeace_001",
+    "turnId": "turn-registry-1",
+    "seq": 2,
+    "eventId": "evt-synthetic-002",
+    "timestamp": 1790000002000,
+    "kind": "agent.message",
+    "payload": {
+      "type": "system_info",
+      "agentId": "office",
+      "content": "{\"type\":\"thinking\",\"agentId\":\"office\",\"text\":\"Inspect the\",\"mergeStrategy\":\"append\"}"
+    }
+  },
+  {
+    "type": "conversation.event",
+    "protocolVersion": 1,
+    "threadId": "thread_registry_officeace_001",
+    "turnId": "turn-registry-1",
+    "seq": 3,
+    "eventId": "evt-synthetic-003",
+    "timestamp": 1790000003000,
+    "kind": "agent.message",
+    "payload": {
+      "type": "text",
+      "origin": "stream",
+      "agentId": "office",
+      "content": "I will ",
+      "metadata": {"provider": "synthetic-provider", "model": "synthetic-office-model"}
+    }
+  },
+  {
+    "type": "conversation.event",
+    "protocolVersion": 1,
+    "threadId": "thread_registry_officeace_001",
+    "turnId": "turn-registry-1",
+    "seq": 4,
+    "eventId": "evt-synthetic-004",
+    "timestamp": 1790000004000,
+    "kind": "agent.message",
+    "payload": {
+      "type": "tool_use",
+      "agentId": "office",
+      "toolCallId": "call-synthetic-1",
+      "toolName": "bash",
+      "toolInput": {"command": "echo synthetic"}
+    }
+  }
+]

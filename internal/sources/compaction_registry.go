@@ -637,6 +637,7 @@ var compactionPlanBuilders = map[string]func(id string, safeID bool) compactionS
 	"claude":       compactionPlanClaude,
 	"codearts":     compactionPlanCodeArts,
 	"doubao":       compactionPlanDoubao,
+	"officeace":    compactionPlanOfficeAce,
 	"codex":        compactionPlanCodex,
 	"trae":         compactionPlanTrae,
 	"opencode":     compactionPlanOpencode,
@@ -733,6 +734,18 @@ func compactionPlanDoubao(_ string, _ bool) compactionSearchPlan {
 	return compactionSearchPlan{
 		walks: []compactionDatedSpec{{dir: DoubaoRoot(), maxDepth: doubaoMaxDepthWalk}},
 	}
+}
+
+// OfficeAce keeps one directory per thread under the event root, named by
+// sha256(threadId) — the same string deja uses as the session id. The shards
+// inside carry a sequence range, not the id, so the id is matched off the
+// parent directory name during a bounded depth-2 walk.
+func compactionPlanOfficeAce(_ string, _ bool) compactionSearchPlan {
+	var p compactionSearchPlan
+	for _, r := range OfficeAceEventRoots() {
+		p.walks = append(p.walks, compactionDatedSpec{dir: r, maxDepth: 2})
+	}
+	return p
 }
 
 func compactionPlanCodex(_ string, _ bool) compactionSearchPlan {
