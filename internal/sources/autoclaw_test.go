@@ -446,6 +446,47 @@ func TestAutoClawDuplicateEntriesAreAppliedOnce(t *testing.T) {
 	}
 }
 
+// The entry id is unique only inside one session, so the idempotency key is
+// the (session_id, entry_id) pair (autoclawEntryKey, autoclaw.go). A real store
+// hands the same entry id to two different sessions — two runs whose first
+// request both commit as "<run>:request" — and only the pair keeps them apart.
+// Deduping on the entry id alone would let the alphabetically-first session's
+// row mark that id seen and silently drop the second session's whole turn.
+//
+// This is the guard for the pair dimension, not for the within-session dedupe
+// the fix shares with the prior code: every duplicate above collides on the
+// entry id alone too, so reverting the key to entry-id-only (the shape before
+// the pair) loses sess-kb here while those cases stay green. It is a guard
+// test (it also passes on the pre-pair code where request rows were never
+// deduped at all), and its power is that the entry-id-only mutation goes red.
+func TestAutoClawEntryDedupeIsScopedToItsSession(t *testing.T) {
+	db := autoclawFixture(t)
+	// Two live sessions, neither in the base fixture, each committing one
+	// request row under the SAME entry id. Only the session component can
+	// tell the two rows apart.
+	sql := `insert into work_sessions values
+	  ('sess-ka','2026-12-05T00:00:00.000Z','2026-12-05T00:00:01.000Z','Synthetic ka','',null,'o','w1'),
+	  ('sess-kb','2026-12-05T00:00:00.000Z','2026-12-05T00:00:01.000Z','Synthetic kb','',null,'o','w2');
+insert into neutral_session_entries values
+  ('sess-ka','shared:request',null,1,'ka','request','{"data":{"text":"synthetic ka turn"}}','2026-12-05T00:00:01.000Z'),
+  ('sess-kb','shared:request',null,1,'kb','request','{"data":{"text":"synthetic kb turn"}}','2026-12-05T00:00:01.000Z');`
+	if out, err := exec.CommandContext(t.Context(), "sqlite3", db, sql).CombinedOutput(); err != nil {
+		t.Fatalf("insert shared-entry sessions: %v: %s", err, out)
+	}
+	ss, err := ParseAutoClawDB(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ka := autoclawSessionByID(t, ss, "sess-ka")
+	kb := autoclawSessionByID(t, ss, "sess-kb")
+	if !messagesContain(ka.Messages, "synthetic ka turn") {
+		t.Errorf("sess-ka lost its turn under the shared entry id: %+v", ka.Messages)
+	}
+	if !messagesContain(kb.Messages, "synthetic kb turn") {
+		t.Errorf("sess-kb lost its turn under the shared entry id: an entry-id-only key dropped it: %+v", kb.Messages)
+	}
+}
+
 // The model a turn ran on is named by the request and the assistant rows. The
 // last non-empty one is the session's model: a row without a model leaves what
 // an earlier row recorded.
