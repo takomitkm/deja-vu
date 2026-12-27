@@ -516,6 +516,47 @@ func harnessTable() []Harness { //nolint:funlen // one entry per supported harne
 			}},
 		},
 		{
+			// Qwen Work (千问办公, QwenWorkCN 2.9.x) is a separate desktop
+			// product from Qwen Code: ~/.qwenworkcn and ~/.qwenwork, not
+			// ~/.qwen. Three storage generations are kept side by side:
+			//   - gen1: Claude-shaped JSONL under projects/ (older builds);
+			//   - gen2: the flash-cli SQLite engine mirror qwenwork.db beside
+			//     the JSONL roots and in the v2 identity tree;
+			//   - gen3: the app-data agents.db store (%APPDATA%\QwenWorkCN\data
+			//     on windows), the current canonical conversations.
+			// The kinds do not claim each other's files: the JSONL matcher is
+			// rooted under projects/, qwenwork-db matches qwenwork.db under a
+			// root, and qwenwork-agents matches agents.db directly under one of
+			// the two app-data dirs. Where the generations share a session id
+			// (JSONL uuid == sub_chats.session_id in agents.db) the index folds
+			// the pair and agents.db owns the row; where ids do not meet
+			// (qwenwork.db's ses_ ids) each keeps its own key.
+			Name: "qwenwork", Load: LoadQwenWork, Files: QwenWorkFiles,
+			Kinds: []FileKind{
+				{
+					Name:      "qwenwork",
+					Match:     QwenWorkUnderRoot,
+					Parse:     fullParse(ParseQwenWorkFile),
+					ParseFrom: offsetParse(ParseQwenWorkFileFromOffset),
+					Resumes:   qwenWorkResumes,
+				},
+				{
+					Name:      "qwenwork-db",
+					dbBacked:  true,
+					Match:     QwenWorkDBMatch,
+					Parse:     dbParse(ParseQwenWorkDB, ParseQwenWorkDBSince),
+					ParseFrom: dbParseFrom(ParseQwenWorkDB, ParseQwenWorkDBSince),
+				},
+				{
+					Name:      "qwenwork-agents",
+					dbBacked:  true,
+					Match:     QwenWorkAgentsMatch,
+					Parse:     dbParse(ParseQwenWorkAgentsDB, ParseQwenWorkAgentsDBSince),
+					ParseFrom: dbParseFrom(ParseQwenWorkAgentsDB, ParseQwenWorkAgentsDBSince),
+				},
+			},
+		},
+		{
 			Name: "gigacode", Load: LoadGigaCode, Files: GigaCodeSessionFiles,
 			Kinds: []FileKind{{
 				Name: "gigacode",

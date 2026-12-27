@@ -465,6 +465,7 @@ func doctorStoreChecks() []doctorStoreCheck {
 		{"grok", []string{filepath.Join(sources.GrokRoot(), "sessions")}, sources.GrokSessionFiles, sources.ParseGrokFile},
 		{"hermes", []string{sources.HermesHome(), sources.HermesProfilesRoot()}, sources.HermesSessionFiles, parseDoctorHermes},
 		{"qwen", []string{filepath.Join(sources.QwenRoot(), "projects")}, sources.QwenSessionFiles, sources.ParseQwenFile},
+		{"qwenwork", append(append([]string{}, sources.QwenWorkRoots()...), sources.QwenWorkAppDataDirs()...), sources.QwenWorkFiles, parseDoctorQwenWork},
 		{"gigacode", []string{filepath.Join(sources.GigaCodeRoot(), "projects")}, sources.GigaCodeSessionFiles, sources.ParseGigaCodeFile},
 		{"qoder", []string{filepath.Join(sources.QoderRoot(), "projects")}, sources.QoderSessionFiles, sources.ParseQoderFile},
 		// The CLI transcripts and the IDE 4.x conversation indexes are one
@@ -715,6 +716,16 @@ func parseDoctorCursor(path string) ([]model.Session, error) {
 		return sources.ParseCursorDBNewest(path)
 	}
 	return sources.ParseCursorTranscript(path)
+}
+
+func parseDoctorQwenWork(path string) ([]model.Session, error) {
+	switch filepath.Base(path) {
+	case "agents.db":
+		return sources.ParseQwenWorkAgentsNewest(path)
+	case "qwenwork.db":
+		return sources.ParseQwenWorkNewest(path)
+	}
+	return sources.ParseQwenWorkFile(path)
 }
 
 func parseDoctorGoose(path string) ([]model.Session, error) {

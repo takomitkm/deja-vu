@@ -122,6 +122,18 @@
       "indexed_sessions": 0
     },
     {
+      "name": "qwenwork",
+      "state": "missing",
+      "paths": [
+        "<tmp>/home/.qwenworkcn",
+        "<tmp>/home/.qwenwork",
+        "<tmp>/home/.config/QwenWorkCN/data",
+        "<tmp>/home/.config/QwenWork/data"
+      ],
+      "files": 0,
+      "indexed_sessions": 0
+    },
+    {
       "name": "gigacode",
       "state": "missing",
       "paths": [

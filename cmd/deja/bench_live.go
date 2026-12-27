@@ -643,6 +643,7 @@ func detectLocalHarnessRoots(sig *benchHarnessSignals) {
 		{"teleagent", sources.TeleAgentDataDir()},
 		{"zenflow", sources.ZenflowDB()},
 		{"qoder", sources.QoderRoot()},
+		{"qwenwork", sources.QwenWorkDefaultRoot()},
 	} {
 		if statExists(pair.path) {
 			sig.detected[pair.name] = true

@@ -149,6 +149,18 @@ func doctorHarnessStoresReport(w io.Writer, dir string, all bool, rep *doctorRep
 	rows.filesSkippingIn("qwen", qwenRoot, []string{qwenRoot}, doctorExists(qwenRoot),
 		sources.QwenSessionFiles(), sources.QwenSubagentFile, sources.QwenSidecarFiles()...)
 
+	// Qwen Work is a separate product with three storage generations: legacy
+	// projects/ JSONL under ~/.qwenworkcn and ~/.qwenwork, the 2.9.1 flash-cli
+	// qwenwork.db mirror beside them, and the current app-data agents.db store
+	// (%APPDATA%\QwenWorkCN\data on windows).
+	qwenWorkRoots := sources.QwenWorkRoots()
+	qwenWorkAppDirs := sources.QwenWorkAppDataDirs()
+	qwenWorkSeen := sources.QwenWorkFiles()
+	qwenWorkLoc := append(append([]string{}, qwenWorkRoots...), qwenWorkAppDirs...)
+	qwenWorkWalks := append(append([]string{}, sources.QwenWorkProjectsDirs()...), qwenWorkAppDirs...)
+	rows.filesBesideIn("qwenwork", strings.Join(qwenWorkLoc, string(os.PathListSeparator)),
+		qwenWorkWalks, len(qwenWorkSeen) > 0, qwenWorkSeen)
+
 	gigaCodeRoot := filepath.Join(sources.GigaCodeRoot(), "projects")
 	rows.filesSkippingIn("gigacode", gigaCodeRoot, []string{gigaCodeRoot}, doctorExists(gigaCodeRoot),
 		sources.GigaCodeSessionFiles(), sources.GigaCodeSubagentFile, sources.GigaCodeSidecarFiles()...)

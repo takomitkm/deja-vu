@@ -650,6 +650,7 @@ var compactionPlanBuilders = map[string]func(id string, safeID bool) compactionS
 	"hermes":       compactionPlanHermes,
 	"goose":        compactionPlanGoose,
 	"qwen":         compactionPlanQwen,
+	"qwenwork":     compactionPlanQwenWork,
 	"gigacode":     compactionPlanGigaCode,
 	"qoder":        compactionPlanQoder,
 	"kimi":         compactionPlanKimi,
@@ -881,6 +882,30 @@ func compactionPlanGoose(id string, safeID bool) compactionSearchPlan {
 
 func compactionPlanQwen(id string, safeID bool) compactionSearchPlan {
 	return compactionPlanQwenFamily(QwenRoot(), id, safeID)
+}
+
+func compactionPlanQwenWork(id string, safeID bool) compactionSearchPlan {
+	// Both SQLite stores live outside the projects/ JSONL walk: agents.db
+	// under the app-data directory, qwenwork.db under the root's .harness or
+	// v2 identity tree. They are named as opaque db paths (the way zed, kiro
+	// and openclaw do): a session read there has only its id to match on, and
+	// the candidate is probed by id rather than parsed whole.
+	p := compactionSearchPlan{dbs: append(QwenWorkAgentsDBs(), QwenWorkDBs()...)}
+	if !safeID {
+		return p
+	}
+	var shallow []compactionShallowSpec
+	for _, root := range QwenWorkRoots() {
+		shallow = append(shallow, compactionShallowSpec{
+			dir: root,
+			rels: []string{
+				filepath.Join("projects", id+".jsonl"),
+				filepath.Join("projects", "chats", id+".jsonl"),
+			},
+		})
+	}
+	p.shallow = shallow
+	return p
 }
 
 func compactionPlanGigaCode(id string, safeID bool) compactionSearchPlan {

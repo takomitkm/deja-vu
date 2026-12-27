@@ -4147,6 +4147,65 @@
       }
     },
     {
+      "id": "qwenwork",
+      "store_paths": [
+        "${DEJA_QWENWORK_ROOTS:-~/.qwenworkcn:~/.qwenwork}/projects/*/*.jsonl",
+        "${DEJA_QWENWORK_ROOTS:-~/.qwenworkcn:~/.qwenwork}/.harness/flash-cli/qwenwork/qwenwork.db",
+        "${DEJA_QWENWORK_ROOTS:-~/.qwenworkcn:~/.qwenwork}/v2/1/identities/*/qwapp/qwenwork.db",
+        "%APPDATA%/QwenWorkCN/data/agents.db",
+        "%APPDATA%/QwenWork/data/agents.db",
+        "~/Library/Application Support/QwenWorkCN/data/agents.db",
+        "~/Library/Application Support/QwenWork/data/agents.db",
+        "${XDG_CONFIG_HOME:-~/.config}/QwenWorkCN/data/agents.db",
+        "${XDG_CONFIG_HOME:-~/.config}/QwenWork/data/agents.db",
+        "${DEJA_QWENWORK_APPDATA}/QwenWorkCN/data/agents.db",
+        "${DEJA_QWENWORK_APPDATA}/QwenWork/data/agents.db"
+      ],
+      "format_kind": "jsonl + sqlite",
+      "fixture_paths": [
+        "fixtures/registry/qwenwork/projects/C--Users-Dev--qwenworkcn-workspace-abc-task-workspaces-ws1/registry-qwenwork.jsonl",
+        "fixtures/registry/qwenwork/qwenwork.sql",
+        "fixtures/registry/qwenwork/agents.sql"
+      ],
+      "parser_source": "internal/sources/qwenwork.go",
+      "last_verified": "2026-12-27",
+      "display_name": "Qwen Work",
+      "capabilities": {
+        "mcp": false,
+        "auto": false,
+        "skill": false,
+        "command": false,
+        "resume": false,
+        "handoff": "none",
+        "prereq": ""
+      },
+      "gaps": {
+        "mcp": {"state": "todo", "why": "Qwen Work CN 2.9.1 exposes no verified deja MCP install target; ~/.qwen/settings.json belongs to the separate Qwen Code product."},
+        "auto": {"state": "todo", "why": "No hook configuration for Qwen Work CN was verified on 2.9.1."},
+        "skill": {"state": "todo", "why": "Qwen Work CN skills live under ~/.qwenworkcn/skills; no deja-history skill installation is verified."},
+        "command": {"state": "todo", "why": "deja does not write a slash command into ~/.qwenworkcn/commands."},
+        "resume": {"state": "todo", "why": "2.9.1 session ids are prefixed ses_ in qwenwork.db and are sub_chats.session_id in agents.db; no CLI resume entry point was verified on this install."},
+        "handoff": {"state": "todo", "why": "No Qwen Work CLI that starts a session from a first prompt was verified."},
+        "title": {"state": "todo", "why": "qwenwork.db rows carry the generic title 'New session - <timestamp>' (ignored as a placeholder); agents.db chats.name holds the app title, which is read."},
+        "reasoning": {"state": "todo", "why": "part.data.type='reasoning' rows in qwenwork.db and tool-Thinking parts in agents.db hold model reasoning; deja excludes them from searchable messages."}
+      },
+      "surfaces": {
+        "digest": {"status": "no", "proof": "blocked", "note": "no verified hook mechanism in Qwen Work CN 2.9.1"},
+        "prompt": {"status": "no", "proof": "blocked", "note": "no verified hook mechanism in Qwen Work CN 2.9.1"},
+        "pre_tool": {"status": "no", "proof": "blocked", "note": "no verified hook mechanism in Qwen Work CN 2.9.1"},
+        "failure": {"status": "no", "proof": "blocked", "note": "no verified hook mechanism in Qwen Work CN 2.9.1"},
+        "compaction_reset": {"status": "no", "proof": "blocked"},
+        "compaction_capture": {"status": "no", "proof": "blocked"},
+        "compaction_packet": {"status": "no", "proof": "blocked"},
+        "mcp": {"status": "no", "proof": "blocked"},
+        "handoff": {"status": "no", "proof": "blocked"},
+        "session_end": {"status": "no", "proof": "blocked"},
+        "rules": {"status": "no", "proof": "blocked"},
+        "statusline": {"status": "no", "proof": "blocked"},
+        "reader": {"status": "yes", "proof": "fixture", "note": "synthetic fixtures for all three generations: Claude-shaped JSONL, flash-cli qwenwork.db SQLite and app-data agents.db SQLite"}
+      }
+    },
+    {
       "id": "gigacode",
       "store_paths": [
         "${DEJA_GIGACODE_ROOT:-${GIGACODE_HOME:-~/.gigacode}}/projects/*/chats/*.jsonl"

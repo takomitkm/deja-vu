@@ -167,6 +167,22 @@ func attributeSession(held SessionMeta, s model.Session) (owns, collided bool) {
 			return s.Path == jsonl, false
 		}
 	}
+	// Qwen Work keeps three storage generations and the same conversation can
+	// arrive under one id from more than one of them:
+	//   - gen1 JSONL uses the session uuid that agents.db stores as
+	//     sub_chats.session_id (three twins on the 2.9.1 install);
+	//   - gen2 flash-cli qwenwork.db uses ses_ ids that do not meet the others
+	//     (its nine session directories match nine of the fifteen agents.db
+	//     worktree paths);
+	//   - gen3 app-data agents.db is the current canonical store.
+	// Where an id does meet, the newer store owns the row — agents.db over
+	// qwenwork.db over the legacy JSONL — and the pair is not two conversations
+	// clashing (#2066 is the same rule for goose).
+	if s.Harness == "qwenwork" {
+		if newRank, heldRank := qwenWorkStoreRank(s.Path), qwenWorkStoreRank(held.Path); newRank != heldRank {
+			return newRank > heldRank, false
+		}
+	}
 	return s.Path < held.Path, true
 }
 
@@ -419,6 +435,22 @@ func isGooseStore(path string) bool {
 // sources.CursorDBs(), for the reason isGooseStore gives.
 func isCursorStore(path string) bool {
 	return strings.EqualFold(filepath.Base(path), "state.vscdb")
+}
+
+// qwenWorkStoreRank orders Qwen Work's three storage generations for same-id
+// attribution: the app-data agents.db is the current store (2), the flash-cli
+// qwenwork.db engine mirror is the older copy of the same conversations (1),
+// and a legacy projects/ JSONL transcript is the thinnest copy (0). Only the
+// qwenwork harness reaches this; a plain base-name test is what isGooseStore
+// uses for the same question.
+func qwenWorkStoreRank(path string) int {
+	switch strings.ToLower(filepath.Base(path)) {
+	case "agents.db":
+		return 2
+	case "qwenwork.db":
+		return 1
+	}
+	return 0
 }
 
 // mergeCursorMirrorMeta folds a Cursor JSONL mirror's project and derived work
@@ -771,7 +803,7 @@ func rereadsWholeSessions(p string) bool {
 		return true
 	}
 	switch storeHarness(p) {
-	case "opencode", "kilocode", "zcode", "mimo", "teleagent":
+	case "opencode", "kilocode", "zcode", "mimo", "teleagent", "qwenwork":
 		// Read by session since #4207: a reply's text lands in a part created
 		// before the last pass, so only a touched session read whole carries
 		// it, and adding that to what the index held doubled the turns. Its
@@ -979,6 +1011,12 @@ func resolveStorePaths() map[string]string {
 	}
 	for _, db := range sources.TeleAgentSessionFiles() {
 		out[db] = "teleagent"
+	}
+	for _, db := range sources.QwenWorkAgentsDBs() {
+		out[db] = "qwenwork"
+	}
+	for _, db := range sources.QwenWorkDBs() {
+		out[db] = "qwenwork"
 	}
 	if cm := sources.ClaudeMemDBPath(); cm != "" {
 		out[cm] = "claude"

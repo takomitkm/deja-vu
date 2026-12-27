@@ -47,6 +47,9 @@ func hermeticDBEnv(t *testing.T) string {
 		"GROK_HOME",
 		"DEJA_GROK_ROOT",
 		"DEJA_GROK_DB",
+		"DEJA_QWENWORK_ROOT",
+		"DEJA_QWENWORK_ROOTS",
+		"DEJA_QWENWORK_APPDATA",
 	} {
 		t.Setenv(k, "")
 	}
@@ -101,10 +104,12 @@ func TestSQLiteRegistryDBBacked(t *testing.T) {
 		{"omnigent", "omnigent", sources.OmnigentDB()},
 		{"orca", "orca", sources.OrcaDB()},
 		{"zenflow", "zenflow", sources.ZenflowDB()},
+		{"qwenwork", "qwenwork-db", filepath.Join(sources.QwenWorkRoots()[0], ".harness", "flash-cli", "qwenwork", "qwenwork.db")},
+		{"qwenwork", "qwenwork-agents", filepath.Join(sources.QwenWorkAppDataDirs()[0], "agents.db")},
 	}
 
-	if len(dbStores) != 18 {
-		t.Fatalf("expected 18 SQLite stores, got %d", len(dbStores))
+	if len(dbStores) != 20 {
+		t.Fatalf("expected 20 SQLite stores, got %d", len(dbStores))
 	}
 
 	for _, tc := range dbStores {
@@ -154,8 +159,8 @@ func TestSQLiteRegistryDBBacked(t *testing.T) {
 			}
 		}
 	}
-	if dbCount != 18 {
-		t.Fatalf("total IsDBBacked() kinds in Registry() = %d, want 18", dbCount)
+	if dbCount != 20 {
+		t.Fatalf("total IsDBBacked() kinds in Registry() = %d, want 20", dbCount)
 	}
 }
 
