@@ -113,6 +113,56 @@ func TestTodayStoreSecondPassRewriteMatchesRebuild(t *testing.T) {
 	sameAsRebuild(t, indexDir)
 }
 
+// A file leaving the store is still the whole store read again: the old
+// records are dropped under the directory and a sibling is read back, so the
+// sessions the store still holds come through and the ones it lost go — the
+// same shape a rebuild gives.
+func TestTodayStoreFileRemovedRereadsSibling(t *testing.T) {
+	tmp := parityEnv(t, nil)
+	root := filepath.Join(tmp, "today")
+	t.Setenv("DEJA_TODAY_ROOT", root)
+	dbDir := filepath.Join(root, "IndexedDB", "http_today-desktop.localhost_0.indexeddb.leveldb")
+	rev := filepath.Join("..", "..", "fixtures", "registry", "today-rev", "http_today-desktop.localhost_0.indexeddb.leveldb")
+	if err := os.MkdirAll(dbDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"000001.ldb", "000002.log", "CURRENT"} {
+		data, err := os.ReadFile(filepath.Join(rev, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dbDir, name), data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	indexDir := filepath.Join(tmp, "today-index")
+	parityPass(t, indexDir, false)
+	if got := len(metaByKey(t, indexDir)); got != 2 {
+		t.Fatalf("first pass indexed %d sessions, want 2", got)
+	}
+	// LevelDB compaction drops an SSTable the WAL now covers: conv-alpha's
+	// opening turn lives in the .log, conv-beta's only in the .ldb.
+	if err := os.Remove(filepath.Join(dbDir, "000001.ldb")); err != nil {
+		t.Fatal(err)
+	}
+	parityPass(t, indexDir, false)
+	snap := paritySnapshot(t, indexDir)
+	alpha := snap["today:conv-alpha-0001"]
+	if alpha == "" {
+		t.Fatalf("store lost conv-alpha, which the sibling .log still holds: %v", snap)
+	}
+	if !strings.Contains(alpha, "synthetic revised question") {
+		t.Fatalf("conv-alpha lost its surviving turn:\n%s", alpha)
+	}
+	if strings.Contains(alpha, "synthetic follow-up") {
+		t.Fatalf("conv-alpha kept a turn only the removed .ldb held:\n%s", alpha)
+	}
+	if got := snap["today:conv-beta-0002"]; got != "" {
+		t.Fatalf("conv-beta survived the store losing its only record:\n%s", got)
+	}
+	sameAsRebuild(t, indexDir)
+}
+
 func TestTodayKindNeverTakesAppendPath(t *testing.T) {
 	tmp := parityEnv(t, nil)
 	root := filepath.Join(tmp, "today")
