@@ -55,6 +55,9 @@ func ParseQwenWorkDB(path string) ([]model.Session, error) {
 	}
 	at := map[string]int{}
 	seenParts := map[string]bool{}
+	seenTools := map[string]bool{}
+	fallbackProvider := map[string]string{}
+	sessionModel := map[string]bool{}
 	var sessions []model.Session
 	for _, r := range rows {
 		if r.SID == "" {
@@ -65,7 +68,7 @@ func ParseQwenWorkDB(path string) ([]model.Session, error) {
 			i = len(sessions)
 			at[r.SID] = i
 			project := qwenWorkProjectFromDir(r.Directory)
-			sessions = append(sessions, model.Session{
+			s := model.Session{
 				Harness:        "qwenwork",
 				ID:             r.SID,
 				Project:        project,
@@ -74,7 +77,21 @@ func ParseQwenWorkDB(path string) ([]model.Session, error) {
 				Title:          qwenWorkDBTitle(r.Title),
 				Started:        qwenWorkMillis(r.Created),
 				Updated:        qwenWorkMillis(r.Updated),
-			})
+			}
+			// session.model carries the conversation's selected model as
+			// {"id":"glm-5.3-flash","providerID":"zai"}; keep the provider so
+			// the model is attributed to the product that served it. A store
+			// that leaves the column empty falls back to the per-message
+			// modelID below, the last non-empty one winning the way agents.db
+			// reads metadata.modelId.
+			provider, modelID := qwenWorkDBSessionModel(r.Model)
+			if modelID != "" {
+				s.SetModel(provider, modelID)
+				sessionModel[r.SID] = true
+			} else if provider != "" {
+				fallbackProvider[r.SID] = provider
+			}
+			sessions = append(sessions, s)
 		}
 		s := &sessions[i]
 		var md struct {
@@ -91,8 +108,8 @@ func ParseQwenWorkDB(path string) ([]model.Session, error) {
 		if role != "user" && role != "assistant" {
 			continue
 		}
-		if md.Model != "" {
-			s.SetModel("", md.Model)
+		if md.Model != "" && !sessionModel[r.SID] {
+			s.SetModel(fallbackProvider[r.SID], md.Model)
 		}
 		t := qwenWorkMillis(md.Time.Created)
 		if t.IsZero() {
@@ -100,21 +117,47 @@ func ParseQwenWorkDB(path string) ([]model.Session, error) {
 		}
 		s.Touch(t)
 		var pd struct {
-			Type string `json:"type"`
-			Text string `json:"text"`
+			Type     string          `json:"type"`
+			Text     string          `json:"text"`
+			Tool     string          `json:"tool"`
+			ToolName string          `json:"toolName"`
+			CallID   string          `json:"callID"`
+			State    json.RawMessage `json:"state"`
 		}
 		if r.PData == "" || json.Unmarshal([]byte(r.PData), &pd) != nil {
 			continue
 		}
-		if pd.Type != "text" || strings.TrimSpace(pd.Text) == "" {
-			continue
+		switch pd.Type {
+		case "text":
+			if strings.TrimSpace(pd.Text) == "" {
+				continue
+			}
+			key := r.MID + "\x00" + pd.Text
+			if seenParts[key] {
+				continue
+			}
+			seenParts[key] = true
+			s.Messages = append(s.Messages, model.Message{Role: role, Text: pd.Text, Time: t})
+		case "tool":
+			// A tool part's input/output live under state and stay out of the
+			// prose; only the call and whether it failed are counted.
+			name := pd.ToolName
+			if name == "" {
+				name = pd.Tool
+			}
+			if name == "" || name == "Thinking" {
+				continue
+			}
+			callID := pd.CallID
+			if callID != "" {
+				key := r.SID + "\x00" + callID
+				if seenTools[key] {
+					continue
+				}
+				seenTools[key] = true
+			}
+			s.AddToolCall(name, qwenWorkToolFailed(pd.State))
 		}
-		key := r.MID + "\x00" + pd.Text
-		if seenParts[key] {
-			continue
-		}
-		seenParts[key] = true
-		s.Messages = append(s.Messages, model.Message{Role: role, Text: pd.Text, Time: t})
 	}
 	kept := sessions[:0]
 	for _, s := range sessions {
@@ -159,6 +202,66 @@ func ParseQwenWorkNewest(path string) ([]model.Session, error) {
 		}
 	}
 	return []model.Session{newest}, nil
+}
+
+// qwenWorkDBSessionModel reads the session table's model column, which stores
+// {"id":"glm-5.3-flash","providerID":"zai"} (and, in older stores, a plain
+// model string). Both parts may be empty.
+func qwenWorkDBSessionModel(raw string) (provider, id string) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" || raw == "null" {
+		return "", ""
+	}
+	var obj struct {
+		ID         string `json:"id"`
+		ModelID    string `json:"modelID"`
+		ProviderID string `json:"providerID"`
+		Provider   string `json:"provider"`
+	}
+	if json.Unmarshal([]byte(raw), &obj) == nil {
+		id = obj.ID
+		if id == "" {
+			id = obj.ModelID
+		}
+		provider = obj.ProviderID
+		if provider == "" {
+			provider = obj.Provider
+		}
+		return provider, id
+	}
+	var s string
+	if json.Unmarshal([]byte(raw), &s) == nil {
+		return "", s
+	}
+	return "", ""
+}
+
+// qwenWorkToolFailed reports a failed tool part, whose state is either an
+// OpenCode-shaped {"status":"error"} object or a bare status string.
+func qwenWorkToolFailed(state json.RawMessage) bool {
+	raw := strings.TrimSpace(string(state))
+	if raw == "" || raw == "null" {
+		return false
+	}
+	var status string
+	if json.Unmarshal(state, &status) == nil {
+		return qwenWorkToolErrorStatus(status)
+	}
+	var obj struct {
+		Status string `json:"status"`
+	}
+	if json.Unmarshal(state, &obj) == nil {
+		return qwenWorkToolErrorStatus(obj.Status)
+	}
+	return false
+}
+
+func qwenWorkToolErrorStatus(status string) bool {
+	switch strings.ToLower(strings.TrimSpace(status)) {
+	case "error", "failed", "output-error":
+		return true
+	}
+	return false
 }
 
 // qwenWorkDBTitle ignores Qwen Work's placeholder "New session - <timestamp>"

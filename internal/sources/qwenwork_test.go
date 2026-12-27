@@ -39,8 +39,9 @@ func TestQwenWorkHumanInputAndWorkspaceDirectories(t *testing.T) {
 	work := t.TempDir()
 	slug := "C--Users-Dev--qwenworkcn-workspace-abc-task-workspaces-ws1"
 	path := filepath.Join(work, ".qwenworkcn", "projects", slug, "session-1.jsonl")
+	internal := filepath.ToSlash(filepath.Join(QwenWorkRoots()[0], "workspace", "abc", "task-workspaces", "ws1"))
 	body := strings.Join([]string{
-		`{"type":"workspace-directories","directories":["C:/Users/Dev/.qwenworkcn/workspace/abc/task-workspaces/ws1","C:/work/payments-api"]}`,
+		`{"type":"workspace-directories","directories":["` + internal + `","C:/work/payments-api"]}`,
 		`{"type":"user","sessionId":"synthetic-1","timestamp":"2026-12-20T09:00:00Z","humanInput":{"text":"Fix the synthetic retry loop."},"message":{"role":"user","content":[{"type":"text","text":"<system-reminder>Injected context</system-reminder>"},{"type":"text","text":"Fix the synthetic retry loop."}]}}`,
 		`{"type":"assistant","sessionId":"synthetic-1","timestamp":"2026-12-20T09:00:01Z","message":{"role":"assistant","model":"synthetic-model","content":[{"type":"text","text":"<system-reminder>Model guidance</system-reminder>"},{"type":"text","text":"The budget resets on every attempt."}]}}`,
 	}, "\n") + "\n"
@@ -98,15 +99,18 @@ func TestQwenWorkSystemReminderBlocksAreSkipped(t *testing.T) {
 
 func TestQwenWorkProjectNeverUsesSlugOrInternalWorkspace(t *testing.T) {
 	qwenWorkEnv(t)
-	if got := qwenWorkProjectFromDirs([]string{"C:/Users/Dev/.qwenworkcn/workspace/abc/task-workspaces/ws1"}); got != "" {
+	roots := QwenWorkRoots()
+	cnInternal := filepath.ToSlash(filepath.Join(roots[0], "workspace", "abc", "task-workspaces", "ws1"))
+	globalInternal := filepath.ToSlash(filepath.Join(roots[1], "workspace", "abc"))
+	if got := qwenWorkProjectFromDirs([]string{cnInternal}); got != "" {
 		t.Fatalf("internal-only dirs gave project %q, want empty", got)
 	}
-	if got := qwenWorkProjectFromDirs([]string{"C:/Users/Dev/.qwenwork/workspace/abc", "D:/work/my-app"}); got != "work/my-app" {
+	if got := qwenWorkProjectFromDirs([]string{globalInternal, "D:/work/my-app"}); got != "work/my-app" {
 		t.Fatalf("project = %q, want work/my-app", got)
 	}
 	slug := "C--Users-Dev--qwenworkcn-workspace-abc-task-workspaces-ws1"
 	path := filepath.Join(t.TempDir(), "projects", slug, "s.jsonl")
-	writeQwenWorkFile(t, path, `{"type":"user","timestamp":"2026-12-20T09:00:00Z","cwd":"C:/Users/Dev/.qwenworkcn/workspace/abc/task-workspaces/ws1","humanInput":{"text":"Hello."},"message":{"role":"user","content":[]}}`+"\n")
+	writeQwenWorkFile(t, path, `{"type":"user","timestamp":"2026-12-20T09:00:00Z","cwd":"`+cnInternal+`","humanInput":{"text":"Hello."},"message":{"role":"user","content":[]}}`+"\n")
 	ss, err := ParseQwenWorkFile(path)
 	if err != nil || len(ss) != 1 {
 		t.Fatalf("len=%d err=%v", len(ss), err)
@@ -297,6 +301,9 @@ insert into session values ('ses_empty','global','C:/work/empty','New session - 
 	if s.Model == nil || s.Model.ID != "synthetic-model" {
 		t.Fatalf("model=%+v", s.Model)
 	}
+	if s.ToolCalls["bash"] != 1 || len(s.ToolCalls) != 1 || s.ToolErrors != 0 {
+		t.Fatalf("tool calls = %v errors=%d, want bash x1", s.ToolCalls, s.ToolErrors)
+	}
 	if len(s.Messages) != 2 || s.Messages[0].Role != "user" ||
 		s.Messages[0].Text != "Why does the synthetic loop spin?" ||
 		s.Messages[1].Role != "assistant" || s.Messages[1].Text != "Because the budget resets." {
@@ -402,5 +409,192 @@ func TestQwenWorkCompactionPlanIsBounded(t *testing.T) {
 	}
 	if got := compactionPlanQwenWork("../unsafe", false); len(got.direct)+len(got.shallow) != 0 {
 		t.Fatalf("unsafe id produced candidates: %+v", got)
+	}
+}
+
+func TestQwenWorkDBSessionModelAndMessageFallback(t *testing.T) {
+	qwenWorkEnv(t)
+	if !SQLite3Available() {
+		t.Skip("sqlite3 CLI not installed")
+	}
+	db := filepath.Join(t.TempDir(), "qwenwork.db")
+	sql := `create table session(id text primary key, project_id text, directory text, title text, model text, time_created integer, time_updated integer);
+create table message(id text primary key, session_id text, time_created integer, data text);
+create table part(id text primary key, message_id text, session_id text, time_created integer, data text);
+insert into session values ('ses_zai','global','C:/work/demo-app','Synthetic zai','{"id":"glm-5.3-flash","providerID":"zai"}',1798079103050,1798079113856);
+insert into message values ('mz1','ses_zai',1798079103246,'{"role":"assistant","modelID":"other-model","time":{"created":1798079103246}}');
+insert into part values ('pz1','mz1','ses_zai',1798079103250,'{"type":"text","text":"Session model wins."}');
+insert into session values ('ses_fallback','global','C:/work/demo-app','Synthetic fallback','{}',1798079103050,1798079113856);
+insert into message values ('mf1','ses_fallback',1798079103246,'{"role":"assistant","modelID":"fallback-model","time":{"created":1798079103246}}');
+insert into part values ('pf1','mf1','ses_fallback',1798079103250,'{"type":"text","text":"Fallback model used."}');
+`
+	runSQLiteScript(t, db, sql)
+	ss, err := ParseQwenWorkDB(db)
+	if err != nil || len(ss) != 2 {
+		t.Fatalf("len=%d err=%v", len(ss), err)
+	}
+	byID := map[string]model.Session{}
+	for _, s := range ss {
+		byID[s.ID] = s
+	}
+	zai := byID["ses_zai"]
+	if zai.Model == nil || zai.Model.ID != "glm-5.3-flash" || zai.Model.Provider != "zai" {
+		t.Fatalf("ses_zai model = %+v, want provider zai id glm-5.3-flash", zai.Model)
+	}
+	fallback := byID["ses_fallback"]
+	if fallback.Model == nil || fallback.Model.ID != "fallback-model" {
+		t.Fatalf("ses_fallback model = %+v, want message modelID fallback", fallback.Model)
+	}
+}
+
+func TestQwenWorkDBToolPartsCountedNotProse(t *testing.T) {
+	qwenWorkEnv(t)
+	if !SQLite3Available() {
+		t.Skip("sqlite3 CLI not installed")
+	}
+	db := filepath.Join(t.TempDir(), "qwenwork.db")
+	sql := `create table session(id text primary key, project_id text, directory text, title text, model text, time_created integer, time_updated integer);
+create table message(id text primary key, session_id text, time_created integer, data text);
+create table part(id text primary key, message_id text, session_id text, time_created integer, data text);
+insert into session values ('ses_tools','global','C:/work/demo-app','Synthetic tools','{}',1798079103050,1798079113856);
+insert into message values ('mt1','ses_tools',1798079103246,'{"role":"assistant","time":{"created":1798079103246}}');
+insert into part values ('pt0','mt1','ses_tools',1798079103250,'{"type":"text","text":"Tool summary body."}');
+insert into part values ('pt1','mt1','ses_tools',1798079103251,'{"type":"tool","callID":"c1","tool":"bash","state":{"status":"completed","input":{"command":"secret-arg-token"},"output":"secret-output-token"}}');
+insert into part values ('pt2','mt1','ses_tools',1798079103252,'{"type":"tool","callID":"c2","toolName":"Edit","state":{"status":"error","input":{"filePath":"/work/app/x.go"}}}');
+insert into part values ('pt3','mt1','ses_tools',1798079103253,'{"type":"tool","callID":"c3","tool":"Write","state":"output-error"}');
+insert into part values ('pt4','mt1','ses_tools',1798079103254,'{"type":"tool","callID":"c4","tool":"Thinking","state":{"status":"completed"}}');
+insert into part values ('pt5','mt1','ses_tools',1798079103255,'{"type":"tool","callID":"c1","tool":"bash","state":{"status":"completed"}}');
+`
+	runSQLiteScript(t, db, sql)
+	ss, err := ParseQwenWorkDB(db)
+	if err != nil || len(ss) != 1 {
+		t.Fatalf("len=%d err=%v", len(ss), err)
+	}
+	s := ss[0]
+	if s.ToolCalls["bash"] != 1 || s.ToolCalls["Edit"] != 1 || s.ToolCalls["Write"] != 1 || len(s.ToolCalls) != 3 {
+		t.Fatalf("tool calls = %v, want bash/Edit/Write once each", s.ToolCalls)
+	}
+	if s.ToolErrors != 2 {
+		t.Fatalf("tool errors = %d, want 2 (error + output-error)", s.ToolErrors)
+	}
+	if _, ok := s.ToolCalls["Thinking"]; ok {
+		t.Fatalf("Thinking counted as a tool: %v", s.ToolCalls)
+	}
+	if len(s.Messages) != 1 || s.Messages[0].Text != "Tool summary body." {
+		t.Fatalf("tool arguments leaked into prose: %+v", s.Messages)
+	}
+	for _, m := range s.Messages {
+		if strings.Contains(m.Text, "secret-arg-token") || strings.Contains(m.Text, "secret-output-token") {
+			t.Fatalf("tool state indexed as prose: %q", m.Text)
+		}
+	}
+}
+
+func TestQwenWorkCompactionLegacyProjectsLookup(t *testing.T) {
+	qwenWorkEnv(t)
+	custom := t.TempDir()
+	t.Setenv("DEJA_QWENWORK_ROOT", custom)
+	legacy := filepath.Join(custom, "projects", "slug-a", "legacy-session-1.jsonl")
+	writeQwenWorkFile(t, legacy, `{"type":"user","sessionId":"legacy-session-1","timestamp":"2026-12-20T09:00:00Z","humanInput":{"text":"Legacy turn."},"message":{"role":"user","content":[]}}`+"\n")
+	plan := compactionPlanQwenWork("legacy-session-1", true)
+	wantDir := filepath.Join(custom, "projects")
+	foundSpec := false
+	for _, sh := range plan.shallow {
+		if sh.dir == wantDir && len(sh.rels) == 1 && sh.rels[0] == "legacy-session-1.jsonl" {
+			foundSpec = true
+		}
+	}
+	if !foundSpec {
+		t.Fatalf("shallow plan = %+v, want bounded projects/<slug>/<id>.jsonl under %s", plan.shallow, wantDir)
+	}
+	cands := compactionCandidatesByID("qwenwork", "legacy-session-1")
+	if len(cands) != 1 || cands[0].path != legacy {
+		t.Fatalf("legacy candidates = %+v, want %s", cands, legacy)
+	}
+}
+
+func TestQwenWorkCompactionDBProbe(t *testing.T) {
+	qwenWorkEnv(t)
+	if !SQLite3Available() {
+		t.Skip("sqlite3 CLI not installed")
+	}
+	root := QwenWorkRoots()[0]
+	db := filepath.Join(root, ".harness", "flash-cli", "qwenwork", "qwenwork.db")
+	if err := os.MkdirAll(filepath.Dir(db), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	runSQLiteScript(t, db, `create table session(id text primary key, project_id text, directory text, title text, model text, time_created integer, time_updated integer);
+create table message(id text primary key, session_id text, time_created integer, data text);
+create table part(id text primary key, message_id text, session_id text, time_created integer, data text);
+insert into session values ('ses_present','global','C:/work/demo-app','Synthetic probe','{}',1798079103050,1798079113856);
+insert into message values ('mp1','ses_present',1798079103246,'{"role":"user","time":{"created":1798079103246}}');
+insert into part values ('pp1','mp1','ses_present',1798079103250,'{"type":"text","text":"Probe turn."}');
+`)
+	agents := filepath.Join(QwenWorkAppDataDirs()[0], "agents.db")
+	if err := os.MkdirAll(filepath.Dir(agents), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	runSQLiteScript(t, agents, agentsSchema+`insert into chats values ('chat-present','Synthetic agents probe','global',1798079103,1798079200,null,'C:/work/demo-app',null);
+insert into sub_chats values ('sub-present','run','chat-present','runtime-present','agent','[]',1798079103,1798079200,'','{}');
+insert into messages values ('ma1','msg-ma1','chat-present','sub-present',1,'user','[{"type":"text","text":"Agents probe turn."}]','{}','',1798079105,1798079105);
+`)
+	if checked, found := compactionDBContainsID("qwenwork", db, "ses_present"); !checked || !found {
+		t.Fatalf("qwenwork.db probe present: checked=%v found=%v", checked, found)
+	}
+	if checked, found := compactionDBContainsID("qwenwork", db, "ses_missing"); !checked || found {
+		t.Fatalf("qwenwork.db probe missing: checked=%v found=%v", checked, found)
+	}
+	if checked, found := compactionDBContainsID("qwenwork", agents, "runtime-present"); !checked || !found {
+		t.Fatalf("agents.db sub_chat probe: checked=%v found=%v", checked, found)
+	}
+	if checked, found := compactionDBContainsID("qwenwork", agents, "chat-present"); !checked || !found {
+		t.Fatalf("agents.db chat probe: checked=%v found=%v", checked, found)
+	}
+	if checked, found := compactionDBContainsID("qwenwork", agents, "missing-id"); !checked || found {
+		t.Fatalf("agents.db probe missing: checked=%v found=%v", checked, found)
+	}
+	if cands := compactionCandidatesByID("qwenwork", "ses_missing"); len(cands) != 0 {
+		t.Fatalf("unknown id kept db candidates for a full parse: %+v", cands)
+	}
+	if cands := compactionCandidatesByID("qwenwork", "ses_present"); len(cands) != 1 || cands[0].path != db {
+		t.Fatalf("ses_present candidates = %+v, want %s", cands, db)
+	}
+	if cands := compactionCandidatesByID("qwenwork", "runtime-present"); len(cands) != 1 || cands[0].path != agents {
+		t.Fatalf("runtime-present candidates = %+v, want %s", cands, agents)
+	}
+	tr, err := ReadCompactionSession("qwenwork", "ses_present", "", "")
+	if err != nil || tr.Path != db || len(tr.Session.Messages) == 0 {
+		t.Fatalf("compaction read = %+v err=%v", tr, err)
+	}
+}
+
+func TestQwenWorkInternalDirTracksConfiguredRoots(t *testing.T) {
+	qwenWorkEnv(t)
+	custom := t.TempDir()
+	taskWs := filepath.Join(custom, "workspace", "abc", "task-workspaces", "ws1")
+	siblingProject := filepath.Join(custom+"-other", "work", "app")
+	t.Setenv("DEJA_QWENWORK_ROOTS", custom)
+	if !qwenWorkInternalDir(custom) || !qwenWorkInternalDir(taskWs) {
+		t.Fatal("custom DEJA_QWENWORK_ROOTS workspace not recognised as internal")
+	}
+	if qwenWorkInternalDir(custom+"-other") || qwenWorkInternalDir(siblingProject) {
+		t.Fatal("sibling path sharing a root prefix misclassified as internal")
+	}
+	if got := qwenWorkProjectFromDirs([]string{filepath.ToSlash(taskWs), filepath.ToSlash(siblingProject)}); got != "work/app" {
+		t.Fatalf("project = %q, want work/app from the external sibling dir", got)
+	}
+	path := filepath.Join(custom, "projects", "slug", "s.jsonl")
+	writeQwenWorkFile(t, path, `{"type":"user","timestamp":"2026-12-20T09:00:00Z","cwd":"`+filepath.ToSlash(taskWs)+`","humanInput":{"text":"Hello."},"message":{"role":"user","content":[]}}`+"\n")
+	ss, err := ParseQwenWorkFile(path)
+	if err != nil || len(ss) != 1 || !ss[0].ProjectFromDir {
+		t.Fatalf("custom-root workspace became a project: ss=%+v err=%v", ss, err)
+	}
+	t.Setenv("DEJA_QWENWORK_ROOTS", "")
+	t.Setenv("DEJA_QWENWORK_ROOT", custom)
+	if !qwenWorkInternalDir(taskWs) {
+		t.Fatal("DEJA_QWENWORK_ROOT workspace not recognised as internal")
+	}
+	if !qwenWorkInternalDir(filepath.Join(Home(), ".qwenwork", "workspace", "abc")) {
+		t.Fatal("default root workspace lost after adding DEJA_QWENWORK_ROOT")
 	}
 }

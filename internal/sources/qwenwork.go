@@ -1,7 +1,10 @@
 package sources
 
 import (
+	"bytes"
 	"encoding/json"
+	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -28,10 +31,7 @@ func QwenWorkRoots() []string {
 		}
 		return dedupQwenWorkPaths(out)
 	}
-	def := []string{
-		filepath.Join(Home(), ".qwenworkcn"),
-		filepath.Join(Home(), ".qwenwork"),
-	}
+	def := qwenWorkDefaultRoots()
 	if extra := os.Getenv("DEJA_QWENWORK_ROOT"); extra != "" {
 		def = append(def, filepath.Clean(extra))
 	}
@@ -57,6 +57,14 @@ func dedupQwenWorkPaths(in []string) []string {
 // QwenWorkDefaultRoot is where Qwen Work CN keeps its transcripts, named for
 // `deja doctor` and the format registry on a machine with no install.
 func QwenWorkDefaultRoot() string { return filepath.Join(Home(), ".qwenworkcn") }
+
+// qwenWorkDefaultRoots are the built-in CN and global edition roots.
+func qwenWorkDefaultRoots() []string {
+	return []string{
+		filepath.Join(Home(), ".qwenworkcn"),
+		filepath.Join(Home(), ".qwenwork"),
+	}
+}
 
 // QwenWorkProjectsDirs are the legacy Claude-shaped transcript roots under
 // each Qwen Work root. Qwen Work 2.9.1 writes its canonical session store to
@@ -176,16 +184,72 @@ func ParseQwenWorkFileFromOffset(path string, offset int64) ([]model.Session, er
 }
 
 func parseQwenWorkFileFromOffset(path string, offset int64) ([]model.Session, error) {
-	return parseQwenWorkScan(path, func(fn func([]byte)) error {
+	seedProject, seedCWD := "", ""
+	if offset > 0 {
+		seedProject, seedCWD = qwenWorkHeaderMeta(path, offset)
+	}
+	return parseQwenWorkScan(path, seedProject, seedCWD, func(fn func([]byte)) error {
 		return scanJSONLBytes(path, offset, fn)
 	})
+}
+
+// qwenWorkHeaderMeta recovers the project and cwd a resumed read would lose
+// because they were recorded only before offset: the workspace-directories
+// record and the first external cwd. The prefix read is bounded so a long
+// transcript is not read whole on every append.
+func qwenWorkHeaderMeta(path string, offset int64) (project, cwd string) {
+	const headerCap = 256 << 10
+	readLen := offset
+	if readLen > headerCap {
+		readLen = headerCap
+	}
+	if readLen <= 0 {
+		return "", ""
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return "", ""
+	}
+	defer func() { _ = f.Close() }()
+	buf := make([]byte, readLen)
+	n, err := io.ReadFull(f, buf)
+	if err != nil && !errors.Is(err, io.EOF) && !errors.Is(err, io.ErrUnexpectedEOF) {
+		return "", ""
+	}
+	buf = buf[:n]
+	for len(buf) > 0 {
+		i := bytes.IndexByte(buf, '\n')
+		if i < 0 {
+			break
+		}
+		line := trimJSONSpace(buf[:i])
+		buf = buf[i+1:]
+		if len(line) == 0 {
+			continue
+		}
+		var v qwenWorkLine
+		if json.Unmarshal(line, &v) != nil {
+			continue
+		}
+		switch v.Type {
+		case "workspace-directories":
+			if project == "" {
+				project = qwenWorkProjectFromDirs(v.Directories)
+			}
+		case "user", "assistant":
+			if cwd == "" && v.CWD != "" && !qwenWorkInternalDir(v.CWD) {
+				cwd = v.CWD
+			}
+		}
+	}
+	return project, cwd
 }
 
 // parseQwenWorkScan reads the lines a scan hands over. Qwen Work's structure
 // is Claude Code's, so the shared classifier reads tool calls, commands, edits
 // and file records; only the transcript envelope and the project source are
 // this harness's own.
-func parseQwenWorkScan(path string, scan func(func([]byte)) error) ([]model.Session, error) {
+func parseQwenWorkScan(path, seedProject, seedCWD string, scan func(func([]byte)) error) ([]model.Session, error) {
 	s := model.Session{
 		Harness: "qwenwork",
 		ID:      strings.TrimSuffix(filepath.Base(path), ".jsonl"),
@@ -195,9 +259,9 @@ func parseQwenWorkScan(path string, scan func(func([]byte)) error) ([]model.Sess
 	// Project comes from workspace-directories, never from the slug folder
 	// name: Qwen Work mixes task workspaces and `-sessions-<hash>-mnt`
 	// copies into the same projects/ tree. A transcript with no such record
-	// falls back to its own cwd, also excluding the internal workspace.
-	project := ""
-	cwd := ""
+	// falls back to its own cwd, also excluding workspaces inside its roots.
+	project := seedProject
+	cwd := seedCWD
 	commandAt := map[string][]int{}
 	editAt := map[string][]int{}
 	droppedEdits := map[int]bool{}
@@ -344,8 +408,9 @@ func qwenWorkVisibleText(c *claudeContent) string {
 
 // qwenWorkProjectFromDirs picks the user's project folder from a
 // workspace-directories record. Directory 0 is Qwen Work's own temporary
-// workspace under .qwenworkcn; the first entry outside any Qwen Work root is
-// the folder the person selected. The slug directory name is never used.
+// workspace under one of its roots; the first entry outside every Qwen Work
+// root is the folder the person selected. The slug directory name is never
+// used.
 func qwenWorkProjectFromDirs(dirs []string) string {
 	for _, d := range dirs {
 		if d == "" || qwenWorkInternalDir(d) {
@@ -367,14 +432,52 @@ func qwenWorkProjectFromDir(dir string) string {
 	return cwdProjectName(dir)
 }
 
+// qwenWorkInternalDir reports whether dir is one of Qwen Work's own
+// workspaces: the task workspaces and project copies it creates live under
+// the configured roots (DEJA_QWENWORK_ROOTS replaces them and
+// DEJA_QWENWORK_ROOT adds one), never under the person's project folder.
+// Transcripts written on another machine keep the built-in root layout, so
+// the default roots' directory components mark those workspaces too.
 func qwenWorkInternalDir(dir string) bool {
-	p := filepath.ToSlash(filepath.Clean(dir))
-	for _, name := range []string{".qwenworkcn", ".qwenwork"} {
-		if strings.Contains(p, "/"+name+"/") || strings.HasSuffix(p, "/"+name) {
+	if dir == "" {
+		return false
+	}
+	p := qwenWorkPathKey(dir)
+	for _, root := range QwenWorkRoots() {
+		if qwenWorkWithin(p, qwenWorkPathKey(root)) {
 			return true
 		}
 	}
+	for _, root := range qwenWorkDefaultRoots() {
+		name := filepath.Base(root)
+		for _, part := range strings.Split(filepath.ToSlash(p), "/") {
+			if strings.EqualFold(part, name) {
+				return true
+			}
+		}
+	}
 	return false
+}
+
+func qwenWorkWithin(p, r string) bool {
+	if p == r {
+		return true
+	}
+	rel, err := filepath.Rel(r, p)
+	if err != nil || rel == "." || rel == ".." {
+		return false
+	}
+	return !filepath.IsAbs(rel) && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+}
+
+// qwenWorkPathKey normalises a path for containment checks; Windows paths
+// compare case-insensitively, like dedupQwenWorkPaths does.
+func qwenWorkPathKey(p string) string {
+	p = filepath.Clean(p)
+	if filepath.Separator == '\\' {
+		p = strings.ToLower(p)
+	}
+	return p
 }
 
 // qwenWorkResumes leaves incremental reads to the shared Claude exit rule.

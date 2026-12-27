@@ -16,7 +16,8 @@ func TestQwenWorkIndexesJSONLAndDedupesCopies(t *testing.T) {
 	t.Setenv("DEJA_QWENWORK_ROOTS", root)
 
 	dir := filepath.Join(tmp, "idx")
-	line := `{"type":"workspace-directories","directories":["C:/Users/Dev/.qwenworkcn/workspace/abc","C:/work/payments-api"]}` + "\n" +
+	internal := filepath.ToSlash(filepath.Join(root, "workspace", "abc"))
+	line := `{"type":"workspace-directories","directories":["` + internal + `","C:/work/payments-api"]}` + "\n" +
 		`{"type":"user","sessionId":"synthetic-shared","timestamp":"2026-12-20T09:00:00Z","humanInput":{"text":"Where is the retry budget set?"},"message":{"role":"user","content":[]}}` + "\n"
 	for _, slug := range []string{"slug-a", "slug-b"} {
 		p := filepath.Join(root, "projects", slug, "s.jsonl")
@@ -141,10 +142,12 @@ func TestQwenWorkIndexesAgentsDBStore(t *testing.T) {
 	if !sources.SQLite3Available() {
 		t.Skip("sqlite3 not installed")
 	}
-	t.Setenv("DEJA_QWENWORK_ROOTS", filepath.Join(tmp, ".qwenworkcn"))
+	root := filepath.Join(tmp, ".qwenworkcn")
+	t.Setenv("DEJA_QWENWORK_ROOTS", root)
 	db := filepath.Join(sources.QwenWorkAppDataDirs()[0], "agents.db")
+	internal := filepath.ToSlash(filepath.Join(root, "workspace", "abc"))
 	seedQwenWorkAgentsIndex(t, db, `
-insert into chats values ('chat-idx','Synthetic indexing check','global',1798079103,1798079300,null,'C:/Users/Dev/.qwenworkcn/workspace/abc',null);
+insert into chats values ('chat-idx','Synthetic indexing check','global',1798079103,1798079300,null,'`+internal+`',null);
 insert into sub_chats values ('sub-idx','run','chat-idx','runtime-index-1','agent','[]',1798079103,1798079300,'','{}');
 insert into messages values ('mi1','msg-mi1','chat-idx','sub-idx',1,'user','[{"type":"text","text":"Why does the synthetic loop spin?"}]','{}','',1798079105,1798079105);
 insert into messages values ('mi2','msg-mi2','chat-idx','sub-idx',2,'assistant','[{"type":"text","text":"Because the budget resets."},{"type":"tool-bash","toolCallId":"t1","toolName":"bash","state":"output-error"}]','{"modelId":"synthetic-model"}','',1798079110,1798079110);

@@ -896,12 +896,13 @@ func compactionPlanQwenWork(id string, safeID bool) compactionSearchPlan {
 	}
 	var shallow []compactionShallowSpec
 	for _, root := range QwenWorkRoots() {
+		// Legacy gen1 transcripts live one slug level under each root's
+		// projects directory: projects/<slug>/<id>.jsonl. findShallow reads
+		// projects/ and checks that single relative file per slug, keeping the
+		// lookup bounded.
 		shallow = append(shallow, compactionShallowSpec{
-			dir: root,
-			rels: []string{
-				filepath.Join("projects", id+".jsonl"),
-				filepath.Join("projects", "chats", id+".jsonl"),
-			},
+			dir:  filepath.Join(root, "projects"),
+			rels: []string{id + ".jsonl"},
 		})
 	}
 	p.shallow = shallow
@@ -1435,6 +1436,15 @@ func compactionDBContainsID(harness, path, id string) (checked, found bool) {
 		queries = []string{`select 1 from agent_session_records where session_id='` + esc + `' limit 1`}
 	case "zenflow":
 		queries = []string{`select 1 from chats where cast(id as text)='` + esc + `' limit 1`}
+	case "qwenwork":
+		// qwenwork.db keys sessions by session.id; agents.db names a chat by
+		// its own id or, when it has one runtime, sub_chats.session_id. Each
+		// query is tried in turn, and a store without the table simply skips.
+		queries = []string{
+			`select 1 from session where id='` + esc + `' limit 1`,
+			`select 1 from chats where id='` + esc + `' limit 1`,
+			`select 1 from sub_chats where session_id='` + esc + `' limit 1`,
+		}
 	case "zed":
 		queries = []string{`select 1 from threads where id='` + esc + `' limit 1`}
 	case "kiro":

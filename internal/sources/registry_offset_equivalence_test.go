@@ -23,7 +23,7 @@ type offsetKindFixtureSpec struct {
 
 // TestRegistryOffsetParseEquivalence verifies byte-offset incremental parsing
 // across every non-DB offset-resuming FileKind in the registry:
-//   - all 33 non-DB offset FileKinds are discovered from allHarnesses()
+//   - all 34 non-DB offset FileKinds are discovered from allHarnesses()
 //   - Match agrees with the FileKind's expected target path
 //   - Parse(p, 0) equals ParseFrom(p, 0, 0)
 //   - LF, CRLF, and UTF-8 BOM+LF variants produce identical sessions
@@ -31,7 +31,7 @@ type offsetKindFixtureSpec struct {
 //   - torn trailing partial lines produce valid UTF-8 without panicking
 func TestRegistryOffsetParseEquivalence(t *testing.T) {
 	offsetKinds := collectNonDBOffsetFileKinds()
-	if got, want := len(offsetKinds), 33; got != want {
+	if got, want := len(offsetKinds), 34; got != want {
 		names := make([]string, 0, len(offsetKinds))
 		for _, k := range offsetKinds {
 			names = append(names, k.Name)
@@ -249,6 +249,16 @@ func offsetFixtureSpecs() map[string]offsetKindFixtureSpec {
 				t.Setenv("DEJA_QWEN_ROOT", root)
 				copyFrom("fixtures/registry/qwen")(t, root)
 				return filepath.Join(root, "projects", "-workspace-registry-demo", "chats", "registry-qwen.jsonl")
+			},
+		},
+		"qwenwork": {
+			kindName: "qwenwork",
+			setup: func(t *testing.T, work string) string {
+				t.Helper()
+				root := filepath.Join(work, "qwenwork")
+				t.Setenv("DEJA_QWENWORK_ROOTS", root)
+				copyFrom("fixtures/registry/qwenwork")(t, root)
+				return filepath.Join(root, "projects", "C--Users-Dev--qwenworkcn-workspace-abc-task-workspaces-ws1", "registry-qwenwork.jsonl")
 			},
 		},
 		"gigacode": {
@@ -493,6 +503,9 @@ func isolateRegistryOffsetEnv(t *testing.T, home string) {
 		"DEJA_GROK_ROOT",
 		"DEJA_GOOSE_ROOT",
 		"DEJA_QWEN_ROOT",
+		"DEJA_QWENWORK_ROOT",
+		"DEJA_QWENWORK_ROOTS",
+		"DEJA_QWENWORK_APPDATA",
 		"DEJA_GIGACODE_ROOT",
 		"DEJA_QODER_ROOT",
 		"DEJA_KIMI_ROOT",

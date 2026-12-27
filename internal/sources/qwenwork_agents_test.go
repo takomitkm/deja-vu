@@ -27,8 +27,9 @@ func seedQwenWorkAgents(t *testing.T) string {
 func TestQwenWorkAgentsDBHappyPath(t *testing.T) {
 	qwenWorkEnv(t)
 	db := seedQwenWorkAgents(t)
+	internalWorktree := filepath.ToSlash(filepath.Join(QwenWorkRoots()[0], "workspace", "abc", "task-workspaces", "ws1"))
 	runSQLiteScript(t, db, `
-insert into chats values ('chat-1','Synthetic quarterly report prep','global',1798079103,1798079300,null,'C:/Users/Dev/.qwenworkcn/workspace/abc/task-workspaces/ws1',null);
+insert into chats values ('chat-1','Synthetic quarterly report prep','global',1798079103,1798079300,null,'`+internalWorktree+`',null);
 insert into sub_chats values ('sub-1','synthetic run','chat-1','runtime-uuid-1111','agent','[]',1798079103,1798079300,'','{}');
 insert into messages values ('m1','msg-1','chat-1','sub-1',1,'user','[{"type":"text","text":"Draft the synthetic summary."},{"type":"text","text":"@[image:v1:abc123] "},{"type":"data-image","url":"data:image/png;base64,AAAA"}]','{}','',1798079105,1798079105);
 insert into messages values ('m2','msg-2','chat-1','sub-1',2,'assistant','[{"type":"text","text":"Here is the synthetic summary."},{"type":"tool-bash","toolCallId":"t1","toolName":"bash","input":{"command":"ls"},"state":"output-available"},{"type":"tool-Thinking","toolCallId":"t2","input":{"text":"synthetic reasoning"}, "state":"output-available"},{"type":"artifact","title":"report"},{"type":"step-start"}]','{"modelId":"synthetic-model"}','',1798079110,1798079110);
