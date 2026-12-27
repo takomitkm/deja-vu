@@ -419,7 +419,7 @@ func officeAceMillisString(s string) time.Time {
 	return officeAceMillis(v)
 }
 
-//nolint:gocognit // one branch per event kind of the on-disk protocol; splitting hides the turn state machine
+//nolint:gocognit,gocyclo // one branch per event kind of the on-disk protocol; splitting hides the turn state machine
 func officeAceBuildSession(dir string, events []officeAceEnvelope, meta officeAceThreadInfo) model.Session {
 	s := model.Session{
 		Harness: "officeace",
