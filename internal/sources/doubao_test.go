@@ -147,10 +147,16 @@ type sstEntry struct {
 	userKey []byte
 	seq     uint64
 	value   []byte
+	// del writes the entry as a deletion (type 0) with an empty value.
+	del bool
 }
 
 func sstInternalKey(e sstEntry) []byte {
-	return append(append([]byte(nil), e.userKey...), leBytes64(e.seq<<8|1)...)
+	typ := uint64(1)
+	if e.del {
+		typ = 0
+	}
+	return append(append([]byte(nil), e.userKey...), leBytes64(e.seq<<8|typ)...)
 }
 
 // sstBlockBytes encodes entries with one restart point at offset 0, which is

@@ -761,6 +761,10 @@ type idbRecord struct {
 	value         any
 	versions      []any
 	versionCount  int
+	// deleted marks a record whose latest write is a tombstone: value is nil
+	// and neither the current value nor Today's message reader may use the
+	// superseded versions (Doubao's history reader still sees versions).
+	deleted bool
 }
 
 // readIndexedDb decodes every data record of an IndexedDB LevelDB directory,
@@ -789,24 +793,32 @@ func readIndexedDb(dir string) (records []idbRecord, undecodable int, rawCount i
 		}
 		var decoded []any
 		for _, v := range versions {
-			if v.value == nil {
+			if v.deleted || v.value == nil {
 				continue
 			}
 			if value, ok := decodeIDBValue(v.value); ok {
 				decoded = append(decoded, value)
 			}
 		}
+		deleted := versions[len(versions)-1].deleted
 		if len(decoded) == 0 {
-			undecodable++
+			if !deleted {
+				undecodable++
+			}
 			continue
+		}
+		var value any
+		if !deleted {
+			value = decoded[len(decoded)-1]
 		}
 		records = append(records, idbRecord{
 			databaseID:    prefix.databaseID,
 			objectStoreID: prefix.objectStoreID,
 			key:           v8KeyString(userKey),
-			value:         decoded[len(decoded)-1],
+			value:         value,
 			versions:      decoded,
 			versionCount:  len(versions),
+			deleted:       deleted,
 		})
 	}
 	return records, undecodable, rawCount

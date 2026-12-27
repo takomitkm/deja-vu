@@ -25,6 +25,7 @@ package sources
 // that were never cached locally.
 
 import (
+	"math"
 	"os"
 	"path/filepath"
 	"sort"
@@ -137,7 +138,13 @@ func IsTodayLevelDbFile(p string) bool {
 	if !strings.HasSuffix(base, TodayIndexedDbSuffix) || !strings.HasPrefix(base, todayOriginPrefix) {
 		return false
 	}
-	return ingestio.UnderRoot(p, TodayRoot())
+	root := TodayRoot()
+	if root == "" {
+		return false
+	}
+	// TodayIndexedDbDirs only walks <root>/IndexedDB; a same-named directory
+	// anywhere else under the root is not the store the walk would list.
+	return ingestio.UnderRoot(p, filepath.Join(root, todayIndexedDbDir))
 }
 
 // todayStats counts what a store read left on the floor, for tests and
@@ -162,6 +169,7 @@ type todayMessage struct {
 	role           string
 	isFinal        bool
 	order          int64
+	hasOrder       bool
 	createdAt      int64
 	updatedAt      int64
 	body           []string
@@ -170,7 +178,9 @@ type todayMessage struct {
 }
 
 // todayIsCanonicalMessage recognises a canonicalMessages value by its field
-// shape rather than by an object-store number that Dexie may renumber.
+// shape rather than by an object-store number that Dexie may renumber. A
+// message needs a non-empty id and a parts array; both are required by the
+// reader (the id names the record, body.parts holds its content).
 func todayIsCanonicalMessage(obj *v8Obj) bool {
 	if obj == nil {
 		return false
@@ -181,10 +191,32 @@ func todayIsCanonicalMessage(obj *v8Obj) bool {
 	if _, ok := v8StringAt(obj, "conversationId"); !ok {
 		return false
 	}
-	if _, ok := v8AsObjAt(obj, "body"); !ok {
+	if id, ok := v8StringAt(obj, "id"); !ok || id == "" {
 		return false
 	}
-	return true
+	body, ok := v8AsObjAt(obj, "body")
+	if !ok {
+		return false
+	}
+	_, ok = v8ArrAt(body, "parts")
+	return ok
+}
+
+// todayLooksCanonical is the looser shape a malformed canonicalMessages record
+// still has (role, conversationId, body object). The diagnostics count it as
+// malformed instead of silently dropping it.
+func todayLooksCanonical(obj *v8Obj) bool {
+	if obj == nil {
+		return false
+	}
+	if role, ok := v8StringAt(obj, "role"); !ok || role == "" {
+		return false
+	}
+	if _, ok := v8StringAt(obj, "conversationId"); !ok {
+		return false
+	}
+	_, ok := v8AsObjAt(obj, "body")
+	return ok
 }
 
 // todayPartText extracts the human-readable text of one body part. Decorative
@@ -298,7 +330,7 @@ func todayNormalize(obj *v8Obj, stats *todayStats) (todayMessage, bool) {
 		msg.isFinal, _ = fin.(bool)
 	}
 	if v, ok := obj.get("segmentOrder"); ok {
-		msg.order, _ = v8AsInt(v)
+		msg.order, msg.hasOrder = todaySegmentOrder(v)
 	}
 	msg.createdAt, _ = v8TimeAt(obj, "createdAt")
 	msg.updatedAt, _ = v8TimeAt(obj, "updatedAt")
@@ -339,12 +371,15 @@ func todayNormalize(obj *v8Obj, stats *todayStats) (todayMessage, bool) {
 // every write version, but the last one is Today's live value) and folds
 // duplicate message ids within a conversation instead of indexing them twice.
 func todayCollectMessages(records []idbRecord, stats *todayStats) map[string][]todayMessage {
-	byKey := map[string]todayMessage{}
-	order := []string{}
+	byKey := map[todayMessageKey]todayMessage{}
+	order := []todayMessageKey{}
 	for _, rec := range records {
+		if rec.deleted {
+			continue
+		}
 		obj := v8AsObjOrNil(rec.value)
 		// Value-shape recognition: only canonicalMessages carry role,
-		// conversationId and body; ignore conversationState,
+		// conversationId, id, body and body.parts; ignore conversationState,
 		// messageSegments, conversationCacheMetadata and cache keys.
 		if !todayIsCanonicalMessage(obj) {
 			continue
@@ -353,10 +388,10 @@ func todayCollectMessages(records []idbRecord, stats *todayStats) map[string][]t
 		if !ok {
 			continue
 		}
-		if msg.conversationID == "" {
+		if msg.conversationID == "" || msg.id == "" {
 			continue
 		}
-		key := msg.conversationID + "\x00" + msg.id
+		key := todayMessageKey{conversationID: msg.conversationID, id: msg.id}
 		prev, seen := byKey[key]
 		if !seen {
 			order = append(order, key)
@@ -386,6 +421,12 @@ func todayCollectMessages(records []idbRecord, stats *todayStats) map[string][]t
 		if msg.updatedAt > prev.updatedAt {
 			prev.updatedAt = msg.updatedAt
 		}
+		if msg.createdAt > prev.createdAt {
+			prev.createdAt = msg.createdAt
+		}
+		if !prev.hasOrder && msg.hasOrder {
+			prev.order, prev.hasOrder = msg.order, true
+		}
 		byKey[key] = prev
 	}
 	byConv := map[string][]todayMessage{}
@@ -396,10 +437,47 @@ func todayCollectMessages(records []idbRecord, stats *todayStats) map[string][]t
 	return byConv
 }
 
+// todayMessageKey is the identity of one canonicalMessages record. A struct
+// key keeps distinct (conversationId, id) pairs apart even when either string
+// contains the NUL a concatenated key would use as its separator.
+type todayMessageKey struct {
+	conversationID string
+	id             string
+}
+
+// todaySegmentOrder reads segmentOrder as an exact int64 ordering key: only a
+// finite integer inside int64 counts. A missing or malformed value leaves the
+// message to be ordered by time and cursor instead.
+func todaySegmentOrder(v any) (int64, bool) {
+	switch x := v.(type) {
+	case int64:
+		return x, true
+	case float64:
+		return todayOrderFromFloat(x)
+	case idbKeyDouble:
+		return todayOrderFromFloat(float64(x))
+	}
+	return 0, false
+}
+
+func todayOrderFromFloat(f float64) (int64, bool) {
+	if math.IsNaN(f) || math.IsInf(f, 0) || math.Trunc(f) != f {
+		return 0, false
+	}
+	// -2^63 is exactly representable; 2^63 is one past math.MaxInt64.
+	if f < -(1<<63) || f >= 1<<63 {
+		return 0, false
+	}
+	return int64(f), true
+}
+
 // todayCollectGaps reads messageSegments records for hasMoreOlder flags.
 func todayCollectGaps(records []idbRecord, stats *todayStats) {
 	seen := map[string]bool{}
 	for _, rec := range records {
+		if rec.deleted {
+			continue
+		}
 		obj, ok := v8AsObj(rec.value)
 		if !ok {
 			continue
@@ -426,12 +504,13 @@ func v8AsObjOrNil(v any) *v8Obj {
 	return o
 }
 
-// todayMessageTime returns the best timestamp for a message.
+// todayMessageTime returns the best timestamp for a message: the latest
+// updatedAt it carries, falling back to its createdAt when it has none.
 func todayMessageTime(msg todayMessage) int64 {
-	if msg.createdAt > 0 {
-		return msg.createdAt
+	if msg.updatedAt > 0 {
+		return msg.updatedAt
 	}
-	return msg.updatedAt
+	return msg.createdAt
 }
 
 // todaySessions assembles the decoded messages into one session per
@@ -446,23 +525,27 @@ func todaySessions(records []idbRecord, dir string, stats *todayStats) []model.S
 	}
 	sort.Strings(ids)
 
-	// Count canonicalMessages malformed bodies once per record, so a store
+	// Count canonicalMessages malformed records once per record, so a store
 	// with duplicate LevelDB versions is not counted twice in diagnostics.
 	allConvIDs := map[string]bool{}
 	for _, rec := range records {
+		if rec.deleted {
+			continue
+		}
 		obj := v8AsObjOrNil(rec.value)
 		if todayIsCanonicalMessage(obj) {
 			if convID, _ := v8StringAt(obj, "conversationId"); convID != "" {
 				allConvIDs[convID] = true
 			}
-			body, ok := v8AsObjAt(obj, "body")
-			if !ok {
-				stats.malformedRecords++
-				continue
+			continue
+		}
+		// A message-shaped value that lacks its id or parts array is a
+		// malformed canonicalMessages record, not a conversationState row.
+		if todayLooksCanonical(obj) {
+			if convID, _ := v8StringAt(obj, "conversationId"); convID != "" {
+				allConvIDs[convID] = true
 			}
-			if _, ok := v8ArrAt(body, "parts"); !ok {
-				stats.malformedRecords++
-			}
+			stats.malformedRecords++
 			continue
 		}
 		// conversationState marks a conversation known to Today even when
@@ -484,7 +567,7 @@ func todaySessions(records []idbRecord, dir string, stats *todayStats) []model.S
 		msgs := byConv[convID]
 		sort.SliceStable(msgs, func(i, j int) bool {
 			a, b := msgs[i], msgs[j]
-			if a.order != b.order {
+			if a.hasOrder && b.hasOrder && a.order != b.order {
 				return a.order < b.order
 			}
 			at, bt := todayMessageTime(a), todayMessageTime(b)
@@ -512,7 +595,11 @@ func todaySessions(records []idbRecord, dir string, stats *todayStats) []model.S
 			if role != "user" && role != "assistant" && role != "system" {
 				role = "assistant"
 			}
+			// A message the store left undated has no time at all, rather
+			// than the epoch: 1970 would sort and filter as a real date.
+			var when time.Time
 			if ts > 0 {
+				when = time.UnixMilli(ts)
 				if started == 0 || ts < started {
 					started = ts
 				}
@@ -523,7 +610,7 @@ func todaySessions(records []idbRecord, dir string, stats *todayStats) []model.S
 			session.Messages = append(session.Messages, model.Message{
 				Role: role,
 				Text: capParsedMessage(text),
-				Time: time.UnixMilli(ts),
+				Time: when,
 			})
 			for name, n := range msg.toolCalls {
 				toolName := name
@@ -539,20 +626,25 @@ func todaySessions(records []idbRecord, dir string, stats *todayStats) []model.S
 		// Verify that segmentOrder had no duplicates inside one conversation.
 		seenOrder := map[int64]bool{}
 		for _, msg := range msgs {
+			if !msg.hasOrder {
+				continue
+			}
 			if seenOrder[msg.order] {
 				stats.duplicateOrders++
 			}
 			seenOrder[msg.order] = true
 		}
+		// The span falls back to the first/last dated message; a session whose
+		// messages carry no timestamp keeps the zero time on both ends.
 		if started > 0 {
 			session.Started = time.UnixMilli(started)
 		} else {
-			session.Started = session.Messages[0].Time
+			session.Started = todayFirstDatedMessage(session.Messages)
 		}
 		if updated > 0 {
 			session.Updated = time.UnixMilli(updated)
 		} else {
-			session.Updated = session.Messages[len(session.Messages)-1].Time
+			session.Updated = todayLastDatedMessage(session.Messages)
 		}
 		// Today stores no local conversation titles; the opening user turn is
 		// the only stable human-readable handle in the transcript.
@@ -573,6 +665,24 @@ func todaySessions(records []idbRecord, dir string, stats *todayStats) []model.S
 func todayFirstLine(s string) string {
 	first, _, _ := strings.Cut(s, "\n")
 	return strings.TrimSpace(first)
+}
+
+func todayFirstDatedMessage(msgs []model.Message) time.Time {
+	for _, m := range msgs {
+		if !m.Time.IsZero() {
+			return m.Time
+		}
+	}
+	return time.Time{}
+}
+
+func todayLastDatedMessage(msgs []model.Message) time.Time {
+	for i := len(msgs) - 1; i >= 0; i-- {
+		if !msgs[i].Time.IsZero() {
+			return msgs[i].Time
+		}
+	}
+	return time.Time{}
 }
 
 // parseTodayStore reads one IndexedDB LevelDB directory into sessions. An
@@ -598,15 +708,20 @@ func ParseTodayFile(path string) ([]model.Session, error) {
 	return ParseTodayDir(filepath.Dir(path))
 }
 
-// ParseTodayFileSince is the incremental read: sessions updated after t.
+// ParseTodayFileSince is the incremental read: sessions updated at or after t.
+// The compare keeps the boundary millisecond: a session whose only change was
+// a later updatedAt inside the cursor's millisecond must not be dropped by a
+// strict After, so the cursor is floored to the store's millisecond precision
+// and the boundary itself is included.
 func ParseTodayFileSince(path string, t time.Time) ([]model.Session, error) {
 	ss, err := ParseTodayFile(path)
 	if err != nil || t.IsZero() {
 		return ss, err
 	}
+	cutoff := t.Truncate(time.Millisecond)
 	var out []model.Session
 	for _, s := range ss {
-		if s.Updated.After(t) {
+		if !s.Updated.Before(cutoff) {
 			out = append(out, s)
 		}
 	}

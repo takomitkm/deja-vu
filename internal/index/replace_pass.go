@@ -37,6 +37,10 @@ type replacePass struct {
 	replaceKeys  map[string]bool
 	takeovers    map[string]bool
 	aiderHeld    map[string]bool
+	// fullStoreDirs names the directories of full-store kinds (Today's
+	// IndexedDB store) whose files changed or left this pass: old records
+	// filed under the directory are dropped and the sessions written again.
+	fullStoreDirs map[string]bool
 
 	tmp                 string
 	appending, swapped  bool
@@ -108,6 +112,7 @@ func (rp *replacePass) run(takenFrom map[string]bool) error {
 	// session from the database, which the since read may already have handed
 	// back with the diff folded in (#4207).
 	rp.fromDB = map[string]bool{}
+	rp.noteFullStoreDirs()
 	for p, f := range rp.changed {
 		rp.read(p, f)
 	}
@@ -165,6 +170,43 @@ func (rp *replacePass) run(takenFrom map[string]bool) error {
 		recordCompletedPass(rp.dir, mode, len(rp.changed)+len(rp.removed), rp.passStart, rp.writeStart, rp.syncBefore)
 	}
 	return err
+}
+
+// noteFullStoreDirs records the directories of full-store kinds whose files
+// changed or left this pass. A Today session names the LevelDB directory as its
+// Path, not the file inside it, so the old records carry a SourcePath no
+// `changed` key matches; the directory set is what lets carry drop them (the
+// parse re-reads the whole store, so what it hands back replaces the store).
+// A removed file also re-reads a sibling still in the store, so the sessions
+// the store still holds come back whole.
+func (rp *replacePass) noteFullStoreDirs() {
+	rp.fullStoreDirs = map[string]bool{}
+	note := func(p string) bool {
+		k, ok := kindForPath(p)
+		if !ok || !k.FullStore {
+			return false
+		}
+		rp.fullStoreDirs[filepath.Dir(p)] = true
+		return true
+	}
+	for p := range rp.changed {
+		note(p)
+	}
+	for p := range rp.removed {
+		if !note(p) {
+			continue
+		}
+		dir := filepath.Dir(p)
+		for q, f := range rp.files {
+			if q == p || filepath.Dir(q) != dir {
+				continue
+			}
+			if _, ok := rp.changed[q]; !ok {
+				rp.changed[q] = f
+			}
+			break
+		}
+	}
 }
 
 // skip leaves p for the next pass, with what the index held of it.
@@ -714,7 +756,7 @@ func (rp *replacePass) carry(oldOff int64, payload []byte) error {
 	// And only when the pass read that store whole: a store read from its
 	// watermark hands back the new turns alone, so dropping the rest by key
 	// would take the earlier turns of every continued session (#2033).
-	if rp.removed[r.SourcePath] || (rp.changed[r.SourcePath].Path != "" && !fromStore && !keptFromLogTail(r, rp.logTails) && !leftItsFile(r, rp.replaceKeys, rp.old.Sessions[r.Key], rp.aiderHeld) && !keptThroughCompaction(r, rp.compacted)) || (fromStore && readWholeThisPass(r) && rp.storeKeys[r.Key]) ||
+	if rp.removed[r.SourcePath] || rp.fullStoreDirs[r.SourcePath] || (rp.changed[r.SourcePath].Path != "" && !fromStore && !keptFromLogTail(r, rp.logTails) && !leftItsFile(r, rp.replaceKeys, rp.old.Sessions[r.Key], rp.aiderHeld) && !keptThroughCompaction(r, rp.compacted)) || (fromStore && readWholeThisPass(r) && rp.storeKeys[r.Key]) ||
 		(rp.takeovers[r.Key] && isCodexHistory(r.SourcePath)) {
 		if k := rp.keptCopy[r.Key]; k != "" && !rp.removed[r.SourcePath] && copyable(r.SourcePath) && rp.couldHold(r, k) && !rp.gotAgain(r) {
 			kill()

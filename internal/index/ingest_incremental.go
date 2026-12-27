@@ -626,6 +626,14 @@ func canAppendIncremental(changed map[string]FileState, old map[string]FileState
 		return false
 	}
 	for p, f := range changed {
+		k, knownKind := kindForPath(p)
+		// A full-store kind reads every session behind any one of its files:
+		// appending a parse of it adds the whole store onto what is already
+		// indexed, whether the file is new to the index or merely grew. Such a
+		// change goes to the replacement pass, which re-reads the store whole.
+		if knownKind && k.FullStore {
+			return false
+		}
 		of, ok := old[p]
 		if !ok {
 			// A transcript deja has never read is new from its first byte, which
@@ -645,7 +653,7 @@ func canAppendIncremental(changed map[string]FileState, old map[string]FileState
 			// read 1,013 of the files its own loaders list: five senpi
 			// transcripts, five Copilot Chat ones, and a thousand opencode
 			// session diffs, a kind that gains a file per session (#3747).
-			if _, ok := kindForPath(p); !ok {
+			if !knownKind {
 				return false
 			}
 			// Except a new opencode diff file: it is read as its session, whole,

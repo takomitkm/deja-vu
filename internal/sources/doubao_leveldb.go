@@ -39,11 +39,14 @@ const (
 
 // leveldbVersion is one write of one key. value is nil for a deletion seen in
 // the write-ahead log; a tombstone in an SSTable carries an empty value
-// instead, which no decoder accepts, and is dropped by the value layer.
+// instead. deleted marks both so the value layer can tell that the latest write
+// of a key was a deletion (the record is gone) from a value that failed to
+// decode.
 type leveldbVersion struct {
-	key   []byte
-	value []byte
-	seq   uint64
+	key     []byte
+	value   []byte
+	seq     uint64
+	deleted bool
 }
 
 // crc32cTable holds the Castagnoli lookup table LevelDB frames are checksummed with.
@@ -470,9 +473,9 @@ func readLevelDbHistory(dir string) map[string][]leveldbVersion {
 	sort.Strings(logNames)
 
 	versions := map[string][]leveldbVersion{}
-	push := func(key, value []byte, seq uint64) {
+	push := func(key, value []byte, seq uint64, deleted bool) {
 		k := string(key)
-		versions[k] = append(versions[k], leveldbVersion{key: append([]byte(nil), key...), value: value, seq: seq})
+		versions[k] = append(versions[k], leveldbVersion{key: append([]byte(nil), key...), value: value, seq: seq, deleted: deleted})
 	}
 	stats := &leveldbFrameStats{}
 	for _, name := range ldbNames {
@@ -482,12 +485,13 @@ func readLevelDbHistory(dir string) map[string][]leveldbVersion {
 		}
 		for _, e := range sstEntries(buf) {
 			// Internal keys end with (sequence << 8) | type; the sequence is
-			// what orders versions of one key.
+			// what orders versions of one key, and type 0 is a tombstone.
 			if len(e.key) < 8 {
 				continue
 			}
-			seq := binary.LittleEndian.Uint64(e.key[len(e.key)-8:]) >> 8
-			push(e.key[:len(e.key)-8], e.value, seq)
+			trailer := binary.LittleEndian.Uint64(e.key[len(e.key)-8:])
+			seq := trailer >> 8
+			push(e.key[:len(e.key)-8], e.value, seq, trailer&0xff == 0)
 		}
 	}
 	for _, name := range logNames {
@@ -503,7 +507,7 @@ func readLevelDbHistory(dir string) map[string][]leveldbVersion {
 			// each op in the batch takes consecutive sequence numbers.
 			base := binary.LittleEndian.Uint64(rec[0:8])
 			for i, e := range writeBatchEntries(rec) {
-				push(e.key, e.value, base+uint64(i))
+				push(e.key, e.value, base+uint64(i), e.value == nil)
 			}
 		}
 	}

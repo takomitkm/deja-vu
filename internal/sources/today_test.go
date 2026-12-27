@@ -10,11 +10,14 @@ package sources
 // Every string here is invented; no real conversation text is included.
 
 import (
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/vshulcz/deja-vu/internal/model"
 )
 
 const (
@@ -43,7 +46,13 @@ func todayToolCall(id, name, status string) []byte {
 // todayMessageValue builds one canonicalMessages value. order, created and
 // updated are millisecond timestamps; isFinal follows the real schema.
 func todayMessageValue(msgID, convID, role, cursor string, order, created, updated int64, isFinal bool, parts ...[]byte) []byte {
-	return vobj(
+	return todayMessageOrdered(msgID, convID, role, cursor, encodeV8Double(float64(order)), created, updated, isFinal, parts...)
+}
+
+// todayMessageOrdered is todayMessageValue with the raw V8 segmentOrder value.
+// A nil orderV8 omits segmentOrder from the record.
+func todayMessageOrdered(msgID, convID, role, cursor string, orderV8 []byte, created, updated int64, isFinal bool, parts ...[]byte) []byte {
+	pairs := []vkv{
 		vk("id", encodeV8String(msgID)),
 		vk("conversationId", encodeV8String(convID)),
 		vk("threadId", encodeV8String("thread-1")),
@@ -56,10 +65,15 @@ func todayMessageValue(msgID, convID, role, cursor string, order, created, updat
 		vk("body", vobj(vk("parts", encodeV8Dense(parts)))),
 		vk("scopeKey", encodeV8String("scope-1")),
 		vk("segmentId", encodeV8String("seg-1")),
-		vk("segmentOrder", encodeV8Double(float64(order))),
+	}
+	if orderV8 != nil {
+		pairs = append(pairs, vk("segmentOrder", orderV8))
+	}
+	pairs = append(pairs,
 		vk("appliedEpoch", encodeV8Int32(1)),
 		vk("cacheAdmission", encodeV8String("full")),
 	)
+	return vobj(pairs...)
 }
 
 func boolV8(b bool) []byte {
@@ -363,6 +377,14 @@ func TestTodayWriteFixture(t *testing.T) {
 	}
 	dir := filepath.Join(out, "fixtures", "registry", "today", "http_today-desktop.localhost_0.indexeddb.leveldb")
 	writeDoubaoStore(t, dir, todayBaseEntries(), nil, true)
+	// The revision fixture is the WAL layer today-rev's second index pass
+	// adds beside the committed store: the same synthetic store with its
+	// opening message rewritten.
+	revDir := filepath.Join(out, "fixtures", "registry", "today-rev", "http_today-desktop.localhost_0.indexeddb.leveldb")
+	revised := todayMessageValue("m-u1", todayFixtureConv1, "user", "c-u1", 2,
+		1792575407000, 1792575407500, true, todayTextPart("synthetic revised question"))
+	batch := encodeWriteBatch(20, []wbOp{{key: idbTestStringKey("m-u1"), value: encodeSSV(revised)}})
+	writeDoubaoStore(t, revDir, todayBaseEntries(), [][]byte{batch}, true)
 }
 
 func TestTodayDedupMergeAndGapDiagnostics(t *testing.T) {
@@ -630,5 +652,229 @@ func TestTodayEdgeBranches(t *testing.T) {
 	onlyRoot := todayStore(t, []sstEntry{{userKey: idbTestStringKey("m-empty"), seq: 1, value: encodeSSV(onlyEmpty)}}, nil, false)
 	if ss, _ := ParseTodayFile(todayFile(onlyRoot)); len(ss) != 0 {
 		t.Fatalf("zero-time empty session produced %d sessions", len(ss))
+	}
+}
+
+func TestTodayMessageTimeUsesUpdatedAtAndSinceKeepsBoundary(t *testing.T) {
+	// m-e1 was created first and edited later: the session's Updated (and the
+	// message's time) must follow updatedAt, not the older createdAt.
+	edited := todayMessageValue("m-e1", "conv-time", "user", "c-1", 1, 1792575400000, 1792575410000, true,
+		todayTextPart("synthetic edited prompt"))
+	answer := todayMessageValue("m-e2", "conv-time", "assistant", "c-2", 2, 1792575405000, 1792575405000, true,
+		todayTextPart("synthetic answer"))
+	createdOnly := todayMessageValue("m-e3", "conv-created", "user", "c-1", 1, 1792575406000, 0, true,
+		todayTextPart("synthetic created only"))
+	root := todayStore(t, []sstEntry{
+		{userKey: idbTestStringKey("m-e1"), seq: 1, value: encodeSSV(edited)},
+		{userKey: idbTestStringKey("m-e2"), seq: 2, value: encodeSSV(answer)},
+		{userKey: idbTestStringKey("m-e3"), seq: 3, value: encodeSSV(createdOnly)},
+	}, nil, false)
+	ss, err := ParseTodayFile(todayFile(root))
+	if err != nil || len(ss) != 2 {
+		t.Fatalf("ParseTodayFile = %d sessions, err=%v", len(ss), err)
+	}
+	byID := map[string]model.Session{}
+	for _, s := range ss {
+		byID[s.ID] = s
+	}
+	conv := byID["conv-time"]
+	if len(conv.Messages) != 2 {
+		t.Fatalf("conv-time messages = %d, want 2", len(conv.Messages))
+	}
+	if want := time.UnixMilli(1792575410000); !conv.Messages[0].Time.Equal(want) {
+		t.Fatalf("message time = %v, want updatedAt %v", conv.Messages[0].Time, want)
+	}
+	if want := time.UnixMilli(1792575410000); !conv.Updated.Equal(want) {
+		t.Fatalf("session Updated = %v, want max updatedAt %v", conv.Updated, want)
+	}
+	if want := time.UnixMilli(1792575406000); !byID["conv-created"].Updated.Equal(want) {
+		t.Fatalf("createdAt fallback = %v, want %v", byID["conv-created"].Updated, want)
+	}
+	// A session updated at exactly the cursor (same millisecond, updatedAt-only
+	// change) must not be dropped by a strict After.
+	since, err := ParseTodayFileSince(todayFile(root), time.UnixMilli(1792575410000))
+	if err != nil || len(since) != 1 || since[0].ID != "conv-time" {
+		t.Fatalf("ParseTodayFileSince(boundary) = %d sessions, err=%v; want conv-time", len(since), err)
+	}
+	inside := time.UnixMilli(1792575410000).Add(400 * time.Microsecond)
+	if since, err = ParseTodayFileSince(todayFile(root), inside); err != nil || len(since) != 1 || since[0].ID != "conv-time" {
+		t.Fatalf("ParseTodayFileSince(same ms) = %d sessions, err=%v; want conv-time", len(since), err)
+	}
+	none, err := ParseTodayFileSince(todayFile(root), time.UnixMilli(1792575420000))
+	if err != nil || len(none) != 0 {
+		t.Fatalf("ParseTodayFileSince(later) = %d sessions, err=%v; want 0", len(none), err)
+	}
+}
+
+func TestTodayZeroTimestampIsZeroTime(t *testing.T) {
+	noTime := todayMessageValue("m-z0", "conv-zero", "user", "c-1", 1, 0, 0, true, todayTextPart("synthetic undated prompt"))
+	root := todayStore(t, []sstEntry{{userKey: idbTestStringKey("m-z0"), seq: 1, value: encodeSSV(noTime)}}, nil, false)
+	ss, err := ParseTodayFile(todayFile(root))
+	if err != nil || len(ss) != 1 {
+		t.Fatalf("ParseTodayFile = %d sessions, err=%v", len(ss), err)
+	}
+	s := ss[0]
+	if len(s.Messages) != 1 {
+		t.Fatalf("messages = %d, want 1", len(s.Messages))
+	}
+	if !s.Messages[0].Time.IsZero() {
+		t.Fatalf("undated message time = %v, want zero time", s.Messages[0].Time)
+	}
+	if !s.Started.IsZero() || !s.Updated.IsZero() {
+		t.Fatalf("session span = (%v, %v), want both zero", s.Started, s.Updated)
+	}
+}
+
+func TestTodayLevelDbFileMustLiveUnderIndexedDb(t *testing.T) {
+	root := todayStore(t, todayBaseEntries(), nil, false)
+	t.Setenv("APPDATA", root)
+	if !IsTodayLevelDbFile(todayFile(root)) {
+		t.Fatal("IsTodayLevelDbFile rejected the store under IndexedDB")
+	}
+	other := filepath.Join(root, "Today CN", "other", "http_today-desktop.localhost_0.indexeddb.leveldb", "000001.ldb")
+	if IsTodayLevelDbFile(other) {
+		t.Fatalf("IsTodayLevelDbFile accepted %s, which is outside IndexedDB", other)
+	}
+}
+
+func TestTodaySegmentOrderValidationAndFallback(t *testing.T) {
+	type msgSpec struct {
+		key, id, cursor, text string
+		order                 []byte // nil omits segmentOrder
+		at                    int64
+	}
+	specs := []msgSpec{
+		{key: "k-missing", id: "m-missing", cursor: "c-missing", text: "synthetic missing order", at: 1792575401000},
+		{key: "k-frac", id: "m-frac", cursor: "c-frac", text: "synthetic fractional order", order: encodeV8Double(2.5), at: 1792575402000},
+		{key: "k-inf", id: "m-inf", cursor: "c-inf", text: "synthetic infinite order", order: encodeV8Double(math.Inf(1)), at: 1792575403000},
+		{key: "k-huge", id: "m-huge", cursor: "c-huge", text: "synthetic huge order", order: encodeV8Double(1e30), at: 1792575404000},
+		{key: "k-nan", id: "m-nan", cursor: "c-nan", text: "synthetic NaN order", order: encodeV8Double(math.NaN()), at: 1792575405000},
+		{key: "k-valid", id: "m-valid", cursor: "c-valid", text: "synthetic valid order", order: encodeV8Double(1), at: 1792575401500},
+	}
+	var entries []sstEntry
+	for i, s := range specs {
+		v := todayMessageOrdered(s.id, "conv-order", "user", s.cursor, s.order, s.at, s.at, true, todayTextPart(s.text))
+		entries = append(entries, sstEntry{userKey: idbTestStringKey(s.key), seq: uint64(i + 1), value: encodeSSV(v)})
+	}
+	root := todayStore(t, entries, nil, false)
+	ss, err := ParseTodayFile(todayFile(root))
+	if err != nil || len(ss) != 1 {
+		t.Fatalf("ParseTodayFile = %d sessions, err=%v", len(ss), err)
+	}
+	s := ss[0]
+	want := []string{
+		"synthetic missing order",
+		"synthetic valid order",
+		"synthetic fractional order",
+		"synthetic infinite order",
+		"synthetic huge order",
+		"synthetic NaN order",
+	}
+	if len(s.Messages) != len(want) {
+		t.Fatalf("messages = %d, want %d", len(s.Messages), len(want))
+	}
+	for i, w := range want {
+		if s.Messages[i].Text != w {
+			var got []string
+			for _, m := range s.Messages {
+				got = append(got, m.Text)
+			}
+			t.Fatalf("message %d = %q, want %q\nfull order: %v", i, s.Messages[i].Text, w, got)
+		}
+	}
+	stats := todayStats{partTypes: map[string]int{}, toolCalls: map[string]int{}}
+	records, _, _ := readIndexedDb(filepath.Dir(todayFile(root)))
+	_ = todaySessions(records, filepath.Dir(todayFile(root)), &stats)
+	if stats.duplicateOrders != 0 {
+		t.Fatalf("duplicateOrders = %d, want 0 (missing/invalid orders are not positions)", stats.duplicateOrders)
+	}
+}
+
+func TestTodayCanonicalShapeAndKeyCollision(t *testing.T) {
+	decodeObj := func(pairs ...vkv) *v8Obj {
+		v, err := deserializeV8(vobj(pairs...), 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		o, _ := v8AsObj(v)
+		return o
+	}
+	goodBody := vobj(vk("parts", encodeV8Dense([][]byte{todayTextPart("synthetic text")})))
+	badBody := vobj(vk("parts", encodeV8String("not-an-array")))
+	if todayIsCanonicalMessage(decodeObj(
+		vk("role", encodeV8String("user")),
+		vk("conversationId", encodeV8String("conv-1")),
+		vk("id", encodeV8String("")),
+		vk("body", goodBody),
+	)) {
+		t.Fatal("canonical message accepted with an empty id")
+	}
+	if todayIsCanonicalMessage(decodeObj(
+		vk("role", encodeV8String("user")),
+		vk("conversationId", encodeV8String("conv-1")),
+		vk("id", encodeV8String("m-1")),
+		vk("body", badBody),
+	)) {
+		t.Fatal("canonical message accepted without a parts array")
+	}
+	if !todayIsCanonicalMessage(decodeObj(
+		vk("role", encodeV8String("user")),
+		vk("conversationId", encodeV8String("conv-1")),
+		vk("id", encodeV8String("m-1")),
+		vk("body", goodBody),
+	)) {
+		t.Fatal("canonical message rejected with id and parts array")
+	}
+
+	// A record with an empty id is not indexed (it would fold into every other
+	// id-less message of the conversation).
+	noID := todayMessageValue("", "conv-noid", "user", "c-1", 1, 1792575407000, 1792575407000, true, todayTextPart("synthetic no id"))
+	noIDRoot := todayStore(t, []sstEntry{
+		{userKey: idbTestStringKey("no-id"), seq: 1, value: encodeSSV(noID)},
+	}, nil, false)
+	if ss, err := ParseTodayFile(todayFile(noIDRoot)); err != nil || len(ss) != 0 {
+		t.Fatalf("empty-id message produced %d sessions, err=%v", len(ss), err)
+	}
+
+	// conversationId "a\x00b" + id "c" and conversationId "a" + id "b\x00c"
+	// collide under a NUL-joined map key; the struct key keeps them apart.
+	first := todayMessageValue("c", "a\x00b", "user", "c-1", 1, 1792575407000, 1792575407000, true, todayTextPart("synthetic first conversation"))
+	second := todayMessageValue("b\x00c", "a", "user", "c-1", 1, 1792575408000, 1792575408000, true, todayTextPart("synthetic second conversation"))
+	collRoot := todayStore(t, []sstEntry{
+		{userKey: idbTestStringKey("coll-a"), seq: 1, value: encodeSSV(first)},
+		{userKey: idbTestStringKey("coll-b"), seq: 2, value: encodeSSV(second)},
+	}, nil, false)
+	ss, err := ParseTodayFile(todayFile(collRoot))
+	if err != nil || len(ss) != 2 {
+		t.Fatalf("colliding (conversationId,id) produced %d sessions, err=%v; want 2", len(ss), err)
+	}
+	wantText := map[string]string{
+		"a\x00b": "synthetic first conversation",
+		"a":      "synthetic second conversation",
+	}
+	for _, s := range ss {
+		if len(s.Messages) != 1 || s.Messages[0].Text != wantText[s.ID] {
+			t.Fatalf("session %q messages = %+v", s.ID, s.Messages)
+		}
+	}
+}
+
+func TestTodayTombstoneDoesNotResurrectMessage(t *testing.T) {
+	msgVal := todayMessageValue("m-del", "conv-del", "user", "c-1", 1, 1792575407000, 1792575407000, true,
+		todayTextPart("synthetic deleted message"))
+	logRoot := todayStore(t,
+		[]sstEntry{{userKey: idbTestStringKey("m-del"), seq: 10, value: encodeSSV(msgVal)}},
+		[][]byte{encodeWriteBatch(20, []wbOp{{del: true, key: idbTestStringKey("m-del")}})},
+		false)
+	if ss, err := ParseTodayFile(todayFile(logRoot)); err != nil || len(ss) != 0 {
+		t.Fatalf("log tombstone resurrected %d sessions, err=%v", len(ss), err)
+	}
+	// The same deletion compacted into an SSTable (entry type 0, empty value).
+	sstRoot := todayStore(t, []sstEntry{
+		{userKey: idbTestStringKey("m-del"), seq: 10, value: encodeSSV(msgVal)},
+		{userKey: idbTestStringKey("m-del"), seq: 20, del: true},
+	}, nil, false)
+	if ss, err := ParseTodayFile(todayFile(sstRoot)); err != nil || len(ss) != 0 {
+		t.Fatalf("SST tombstone resurrected %d sessions, err=%v", len(ss), err)
 	}
 }
