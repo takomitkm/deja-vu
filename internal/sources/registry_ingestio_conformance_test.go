@@ -154,6 +154,15 @@ func ingestioConformanceSpecs() map[string]ingestioKindSpec {
 				return root, filepath.Join("bucket", "sess", "history.jsonl"), ""
 			},
 		},
+		"today/today": {
+			setup: func(t *testing.T, tmp string) (string, string, string) {
+				t.Helper()
+				root := filepath.Join(tmp, "today")
+				t.Setenv("DEJA_TODAY_ROOT", root)
+				dbDir := "IndexedDB/http_today-desktop.localhost_0.indexeddb.leveldb"
+				return root, filepath.Join(dbDir, "000003.log"), filepath.Join(dbDir, "000003.LOG")
+			},
+		},
 		"doubao/doubao": {
 			setup: func(t *testing.T, tmp string) (string, string, string) {
 				t.Helper()

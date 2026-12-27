@@ -268,6 +268,19 @@ func harnessTable() []Harness { //nolint:funlen // one entry per supported harne
 			}},
 		},
 		{
+			// Today (Today CN desktop) keeps its conversations in a Chromium
+			// IndexedDB LevelDB directory under %APPDATA%\Today CN. A change to
+			// any file in the directory re-reads the store whole: canonical
+			// messages are overwritten and superseded in place.
+			Name: "today", Load: LoadToday, Files: TodayFiles,
+			Kinds: []FileKind{{
+				Name:      "today",
+				Match:     IsTodayLevelDbFile,
+				Parse:     fullParse(ParseTodayFile),
+				ParseFrom: dbParseFrom(ParseTodayFile, ParseTodayFileSince),
+			}},
+		},
+		{
 			Name: "codex", Load: LoadCodex, Files: CodexFiles,
 			Kinds: []FileKind{
 				{

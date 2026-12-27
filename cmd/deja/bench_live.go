@@ -640,6 +640,7 @@ func detectLocalHarnessRoots(sig *benchHarnessSignals) {
 		{"opencode", sources.OpencodeDB()},
 		{"codearts", sources.CodeArtsRoot()},
 		{"doubao", sources.DoubaoRoot()},
+		{"today", sources.TodayRoot()},
 		{"teleagent", sources.TeleAgentDataDir()},
 		{"zenflow", sources.ZenflowDB()},
 		{"qoder", sources.QoderRoot()},

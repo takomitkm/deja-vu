@@ -283,6 +283,8 @@ func (r *doctorStoreRows) laterStores(sqlite bool) {
 	// Electron user-data root.
 	doubaoRoot := sources.DoubaoRoot()
 	r.files("doubao", doubaoRoot, doctorExists(doubaoRoot), sources.DoubaoFiles())
+	todayRoot := sources.TodayRoot()
+	r.files("today", todayRoot, doctorExists(todayRoot), sources.TodayFiles())
 	senpiRoot := sources.SenpiRoot()
 	r.files("senpi", senpiRoot, doctorExists(senpiRoot), sources.SenpiSessionFiles())
 	kimchiRoot := sources.KimchiRoot()
