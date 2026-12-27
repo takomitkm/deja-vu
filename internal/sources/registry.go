@@ -842,6 +842,18 @@ func harnessTable() []Harness { //nolint:funlen // one entry per supported harne
 			}},
 		},
 		{
+			// JoyClaw is an Electron desktop client whose bundled OpenClaw
+			// writes pi-family v3 transcripts under its own state/agents.
+			Name: "joyclaw", Load: LoadJoyClaw, Files: JoyClawSessionFiles,
+			Kinds: []FileKind{{
+				Name:      "joyclaw",
+				Match:     func(p string) bool { return JoyClawUnderRoot(p) },
+				Parse:     fullParse(ParseJoyClawFile),
+				ParseFrom: offsetParse(ParseJoyClawFileFromOffset),
+				Resumes:   piResumes,
+			}},
+		},
+		{
 			Name: "copilot", Load: LoadCopilot, Files: CopilotSessionFiles,
 			Kinds: []FileKind{{
 				Name:      "copilot",

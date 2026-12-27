@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en" class="no-js">
+<head>
+<script>document.documentElement.className=document.documentElement.className.replace("no-js","js")</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Where JoyClaw stores its history — session format</title>
+<meta name="description" content="Where JoyClaw writes its conversation history on disk, what the files contain, the quirks deja found in them, and when the format was last verified against a real store.">
+<link rel="canonical" href="https://vshulcz.github.io/deja-vu/registry/joyclaw.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Where JoyClaw stores its history — session format">
+<meta property="og:description" content="Where JoyClaw writes its conversation history on disk, what the files contain, the quirks deja found in them, and when the format was last verified against a real store.">
+<meta property="og:url" content="https://vshulcz.github.io/deja-vu/registry/joyclaw.html">
+<meta property="og:image" content="https://vshulcz.github.io/deja-vu/assets/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" sizes="16x16" href="../assets/favicon.svg">
+<link rel="icon" type="image/svg+xml" sizes="any" href="../assets/icon.svg">
+<link rel="stylesheet" href="../assets/site.css">
+<meta name="author" content="vshulcz">
+<meta name="robots" content="noindex,follow">
+<meta name="theme-color" content="#0d0b16">
+<meta name="color-scheme" content="dark light">
+<meta property="og:site_name" content="deja-vu">
+<meta name="twitter:title" content="Where JoyClaw stores its history — session format">
+<meta name="twitter:description" content="Where JoyClaw writes its conversation history on disk, what the files contain, the quirks deja found in them, and when the format was last verified against a real store.">
+<meta name="twitter:image" content="https://vshulcz.github.io/deja-vu/assets/og.png">
+<link rel="apple-touch-icon" href="../assets/icon.svg">
+<link rel="sitemap" type="application/xml" href="https://vshulcz.github.io/deja-vu/sitemap.xml">
+<link rel="describedby" type="text/markdown" href="https://vshulcz.github.io/deja-vu/llms.txt">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Person","name":"vshulcz"},"description":"Where JoyClaw writes its conversation history on disk, what the files contain, the quirks deja found in them, and when the format was last verified against a real store.","headline":"JoyClaw","inLanguage":"en","isPartOf":{"@type":"WebSite","name":"deja-vu","url":"https://vshulcz.github.io/deja-vu/"},"publisher":{"@type":"Person","name":"vshulcz"},"url":"https://vshulcz.github.io/deja-vu/registry/joyclaw.html"}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://vshulcz.github.io/deja-vu/","name":"deja-vu","position":1},{"@type":"ListItem","item":"https://vshulcz.github.io/deja-vu/guide/harnesses.html","name":"Harnesses","position":2},{"@type":"ListItem","item":"https://vshulcz.github.io/deja-vu/registry/joyclaw.html","name":"JoyClaw","position":3}]}</script>
+</head>
+<body>
+<div class="glow"></div>
+<nav><a class="brand" href="../"><img src="../assets/icon.svg" alt="" width="22" height="22">deja-vu</a><span class="spacer"></span><a class="lnk" href="../">Home</a><a class="lnk" href="../guide/getting-started.html">Docs</a><a class="nav-cta" href="https://github.com/vshulcz/deja-vu"><span class="star-ic" aria-hidden="true">★</span>GitHub</a></nav>
+<div class="wrap"><div class="doc">
+<aside><a href="../">&larr; deja-vu</a><div class="grp">Guide</div><a href="../guide/getting-started.html">Getting started</a><a href="../guide/harnesses.html">Harnesses</a><div class="grp">Session formats</div><a href="README.html">All formats</a><a href="aider.html">aider</a><a href="amp.html">Amp</a><a href="ante.html">Ante</a><a href="antigravity.html">Antigravity</a><a href="cherrystudio.html">Cherry Studio</a><a href="claude-code.html">Claude Code</a><a href="clawcode.html">Claw Code</a><a href="cline.html">Cline</a><a href="codearts.html">CodeArts Desktop</a><a href="codebuddy.html">CodeBuddy Code</a><a href="codewhale.html">CodeWhale</a><a href="codex.html">Codex CLI</a><a href="commandcode.html">Command Code</a><a href="continue.html">Continue</a><a href="copilot.html">Copilot CLI</a><a href="crush.html">Crush</a><a href="cursor.html">Cursor</a><a href="deepseek.html">DeepSeek Harness</a><a href="devin.html">Devin CLI</a><a href="doubao.html">Doubao</a><a href="freehand.html">FreeHand</a><a href="gjc.html">gajae-code</a><a href="gemini.html">Gemini CLI</a><a href="gigacode.html">GigaCode CLI</a><a href="goose.html">Goose</a><a href="grok.html">Grok Build</a><a href="hermes.html">Hermes</a><a href="jetbrains.html">JetBrains AI Assistant</a><a href="joyclaw.html" aria-current="page">JoyClaw</a><a href="junie.html">Junie</a><a href="kilocode.html">Kilo Code</a><a href="kimchi.html">Kimchi Coding</a><a href="kimi.html">Kimi Code</a><a href="kiro.html">Kiro</a><a href="mimo.html">MiMo-Code</a><a href="mcode.html">MiniMax Code</a><a href="muse.html">Muse Code</a><a href="omnigent.html">Omnigent</a><a href="omp.html">omp (Oh My Pi)</a><a href="openclaw.html">OpenClaw</a><a href="opencode.html">opencode</a><a href="orca.html">Orca</a><a href="pi.html">pi</a><a href="prime.html">prime-agent (PrimeIntellect)</a><a href="qoder.html">Qoder</a><a href="qwen.html">Qwen Code</a><a href="reasonix.html">Reasonix</a><a href="roo.html">Roo Code</a><a href="senpi.html">Senpi</a><a href="teleagent.html">TeleAgent</a><a href="trae.html">TRAE CLI</a><a href="copilot-chat.html">VS Code Copilot Chat</a><a href="windsurf.html">Windsurf / Devin Desktop</a><a href="zcode.html">ZCode</a><a href="zed.html">Zed</a><a href="zenflow.html">Zenflow</a></aside>
+<article>
+<h1>JoyClaw</h1>
+<ul>
+<li><strong>ID</strong>: <code>joyclaw</code></li>
+<li><strong>Store</strong>: <code>%APPDATA%\JoyClaw\state\agents\&lt;agentId&gt;\sessions\&lt;sessionId&gt;.jsonl</code> on Windows — Electron userData&#39;s <code>state</code> directory, which JoyClaw sets as <code>OPENCLAW_STATE_DIR</code> (macOS: <code>~/Library/Application Support/JoyClaw/state/agents/</code>, Linux: <code>~/.config/JoyClaw/state/agents/</code>)</li>
+<li><strong>Read override</strong>: <code>DEJA_JOYCLAW_ROOT</code> replaces the <code>agents</code> root</li>
+<li><strong>Format</strong>: pi-family v3 session JSONL</li>
+<li><strong>Needs</strong>: nothing</li>
+</ul>
+<p>JoyClaw 0.2.1 is an Electron desktop client that bundles <code>openclaw@2026.4.15</code> and</p>
+<p><code>@mariozechner/pi-coding-agent@0.66.1</code>. Despite being OpenClaw-driven, it does</p>
+<p>not write OpenClaw&#39;s Claude-shaped transcripts: it points <code>OPENCLAW_STATE_DIR</code> at</p>
+<p>its own <code>state/</code> directory, where the pi SessionManager writes v3 JSONL files.</p>
+<p>The path is what separates the two stores — JoyClaw&#39;s transcripts under</p>
+<p><code>JoyClaw/state/agents</code> belong to <code>joyclaw</code>, and OpenClaw&#39;s under</p>
+<p><code>~/.openclaw/agents</code> (or an explicit <code>OPENCLAW_STATE_DIR</code>) belong to <code>openclaw</code>.</p>
+<p>The pi-family envelope is shared, so <code>internal/sources/joyclaw.go</code> reuses</p>
+<p><code>parsePiShaped</code> and only supplies the root, name and path exclusivity.</p>
+<p>Each session file opens with a <code>session</code> header (<code>version</code>, <code>id</code>, <code>timestamp</code>,</p>
+<p><code>cwd</code>, optional <code>parentSession</code>), then typed entries linked by <code>id</code>/<code>parentId</code>:</p>
+<p><code>message</code> entries carrying <code>{role, content}</code> (content blocks <code>thinking</code>, <code>text</code>,</p>
+<p><code>image</code>, and <code>toolCall</code> with an object <code>arguments</code>), top-level <code>toolResult</code></p>
+<p>messages (<code>toolCallId</code>, <code>toolName</code>, <code>content</code>, <code>isError</code>, <code>timestamp</code>, optional</p>
+<p><code>details</code>), and metadata entries <code>model_change(provider, modelId)</code>,</p>
+<p><code>session_info(name)</code>, `compaction(summary, firstKeptEntryId, tokensBefore,</p>
+<p>details)<code>, </code>branch_summary<code>, </code>thinking_level_change<code>, </code>label<code>, </code>custom_message`</p>
+<p>and <code>reset_boundary</code>. A <code>sessions.json</code> index in the same directory maps session</p>
+<p>keys to <code>{sessionId, displayName, ...}</code>; it is store metadata, not a transcript.</p>
+<p>deja reads the speech blocks, tool calls and tool results (as <code>tool-output</code>),</p>
+<p>model changes and compaction/branch summaries. Thinking blocks and image payloads</p>
+<p>are not indexed, and <code>sessions.json</code> <code>displayName</code> / <code>session_info.name</code> are not</p>
+<p>promoted to <code>session.Title</code> by the shared pi reader. <code>sessions.json</code> is listed by</p>
+<p><code>JoyClawSidecarFiles</code> so doctor does not report it as an unread transcript.</p>
+<p>On the verified machine (Windows, 2026-12-27) <code>state/agents</code> holds <code>main</code>,</p>
+<p><code>daily-office</code> and <code>creative-design</code>; the latter two each carry a <code>sessions/</code></p>
+<p>directory with one real <code>.jsonl</code> transcript plus its <code>sessions.json</code> index</p>
+<p>(<code>main</code> has none), and <code>LoadJoyClaw</code> reads both transcripts whole (2 sessions,</p>
+<p>12 messages) in agreement with the line-by-line message roles. The committed</p>
+<p>conformance fixture is fully synthetic and was checked against the pi-family v3</p>
+<p>schema attested by the dci-side JoyClaw audit (<code>lib/convert/joyclaw.mjs</code>,</p>
+<p><code>PI_PROFILE</code> with JoyClaw provider, idArg and toolCallIdPrefix overrides).</p>
+<p><strong>Last verified:</strong> 2026-12-27</p>
+<h2 id="known-quirks-and-drift">Known quirks and drift</h2>
+<ul>
+<li><strong>Transcripts appear only once a chat has run.</strong> A fresh JoyClaw 0.2.1</li>
+</ul>
+<p>install has agent directories with no <code>sessions/</code> at all, and other state</p>
+<p>files (<code>state/tasks/runs.sqlite</code>, <code>state/joyteam.json</code>, Local Storage</p>
+<p>leveldb) hold no conversation bodies; the directories appear when the agent</p>
+<p>persists a session. The reader is validated on a synthetic pi-v3 fixture and</p>
+<p>on the machine&#39;s own transcripts.</p>
+<ul>
+<li><strong>OpenClaw path collision.</strong> JoyClaw&#39;s bundled runtime writes pi-v3 lines</li>
+</ul>
+<p>under an <code>OPENCLAW_STATE_DIR</code> override. OpenClaw&#39;s own <code>Match</code> declines any</p>
+<p>path under <code>%APPDATA%\JoyClaw\state</code>, so one transcript is never claimed by</p>
+<p>both harnesses.</p>
+<ul>
+<li><strong>Tree entries are folded in file order.</strong> <code>id</code>/<code>parentId</code> form a tree, and</li>
+</ul>
+<p><code>compaction</code>/<code>branch_summary</code> name a <code>firstKeptEntryId</code>/<code>fromId</code>; the shared</p>
+<p>pi reader folds the append-only log in line order and keeps the summary text</p>
+<p>without replaying branch truncation.</p>
+<ul>
+<li><strong>Title index is not consumed.</strong> <code>sessions.json</code> <code>displayName</code> and</li>
+</ul>
+<p><code>session_info.name</code> are source fields the parser does not carry into</p>
+<p><code>model.Session.Title</code>.</p>
+
+<hr>
+<p>deja reads this format and 55 others, and turns what it finds into memory your
+agents can search. See the <a href="../guide/harnesses.html">harness matrix</a> for what is
+wired where, or <a href="../guide/getting-started.html">install it</a> and search your own
+history.</p>
+<p class="star-cta">Found this useful? <a href="https://github.com/vshulcz/deja-vu">Star deja-vu on GitHub</a>.</p>
+</article>
+</div>
+</div>
+<footer>deja-vu is MIT-licensed and runs on your machine. <a href="https://github.com/vshulcz/deja-vu">Source on GitHub</a> · <a href="../">Home</a></footer>
+<script src="../assets/guide.js" defer></script>
+</body>
+</html>

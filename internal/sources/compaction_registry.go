@@ -669,6 +669,7 @@ var compactionPlanBuilders = map[string]func(id string, safeID bool) compactionS
 	"pi":           compactionPlanPi,
 	"prime":        compactionPlanPrime,
 	"omp":          compactionPlanOmp,
+	"joyclaw":      compactionPlanJoyClaw,
 	"openclaw":     compactionPlanOpenClaw,
 	"copilot":      compactionPlanCopilot,
 	"copilot-chat": compactionPlanCopilotChat,
@@ -1105,6 +1106,15 @@ func compactionPlanOmp(id string, safeID bool) compactionSearchPlan {
 			p.direct = append(p.direct, filepath.Join(r, id+".jsonl"))
 		}
 		p.walks = append(p.walks, compactionDatedSpec{dir: r, maxDepth: 3})
+	}
+	return p
+}
+
+func compactionPlanJoyClaw(id string, safeID bool) compactionSearchPlan {
+	var p compactionSearchPlan
+	root := JoyClawRoot()
+	if safeID {
+		p.walks = []compactionDatedSpec{{dir: root, maxDepth: 3}}
 	}
 	return p
 }

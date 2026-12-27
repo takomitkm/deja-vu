@@ -760,6 +760,7 @@ func hermeticEnv(t *testing.T) string {
 	t.Setenv("DEJA_MUSE_ROOTS", "")
 	t.Setenv("JUNIE_HOME", "")
 	t.Setenv("DEJA_JUNIE_ROOT", "")
+	t.Setenv("DEJA_JOYCLAW_ROOT", "")
 	t.Setenv("DEJA_JETBRAINS_ROOT", "")
 	t.Setenv("DEJA_WINDSURF_ROOT", "")
 	// Windows resolvers read APPDATA rather than the home directory — goose's

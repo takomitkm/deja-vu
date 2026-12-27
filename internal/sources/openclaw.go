@@ -50,6 +50,12 @@ var openclawArchiveRE = regexp.MustCompile(`(?i)\.jsonl\.(reset|deleted)\.([0-9]
 // openclawTranscript reports whether p is a live transcript directly inside
 // an agent's sessions dir (agents/<id>/sessions/<file>.jsonl).
 func openclawTranscript(root, p string) bool {
+	if underJoyClawState(p) || JoyClawUnderRoot(p) {
+		// JoyClaw points OPENCLAW_STATE_DIR at its own state directory,
+		// so its pi-v3 transcripts live beside OpenClaw's shape. They are
+		// JoyClaw's, not OpenClaw's.
+		return false
+	}
 	archived := openclawArchiveRE.MatchString(p)
 	if !ingestio.HasExt(p, ".jsonl") && !archived {
 		return false

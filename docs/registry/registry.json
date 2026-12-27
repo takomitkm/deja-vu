@@ -1919,6 +1919,138 @@
       }
     },
     {
+      "id": "joyclaw",
+      "store_paths": [
+        "%APPDATA%\\JoyClaw\\state\\agents\\<agentId>\\sessions\\<sessionId>.jsonl",
+        "~/Library/Application Support/JoyClaw/state/agents/<agentId>/sessions/*.jsonl",
+        "~/.config/JoyClaw/state/agents/<agentId>/sessions/*.jsonl",
+        "${DEJA_JOYCLAW_ROOT}/<agentId>/sessions/*.jsonl"
+      ],
+      "format_kind": "jsonl (pi-family v3)",
+      "fixture_paths": [
+        "fixtures/registry/joyclaw/agents/main/sessions/reg-joyclaw-001.jsonl"
+      ],
+      "parser_source": "internal/sources/joyclaw.go",
+      "last_verified": "2026-12-27",
+      "display_name": "JoyClaw",
+      "capabilities": {
+        "mcp": false,
+        "auto": false,
+        "skill": false,
+        "command": false,
+        "resume": false,
+        "handoff": "paste",
+        "prereq": ""
+      },
+      "gaps": {
+        "mcp": {
+          "state": "blocked",
+          "why": "JoyClaw 0.2.1 is an Electron desktop client with no MCP client of its own to register deja's server with; its pi-family transcripts are indexed and searchable from every other agent deja serves",
+          "source": "https://github.com/vshulcz/deja-vu/issues/new?template=parser-request.yml"
+        },
+        "auto": {
+          "state": "blocked",
+          "why": "JoyClaw exposes no prompt or lifecycle hook to install into, so recall cannot be wired into its turns; sessions still answer through the index",
+          "source": "https://github.com/vshulcz/deja-vu/issues/new?template=parser-request.yml"
+        },
+        "skill": {
+          "state": "blocked",
+          "why": "JoyClaw has no shared skill catalogue an agent picks from, so there is no place to install a shared skill file; deja reads its transcripts read-only",
+          "source": "https://github.com/vshulcz/deja-vu/issues/new?template=parser-request.yml"
+        },
+        "command": {
+          "state": "blocked",
+          "why": "JoyClaw has no user-definable slash commands to register a /deja command into",
+          "source": "https://github.com/vshulcz/deja-vu/issues/new?template=parser-request.yml"
+        },
+        "resume": {
+          "state": "impossible",
+          "why": "JoyClaw has no CLI that reopens one past session by id, so there is no command to hand back for resuming a session",
+          "source": "https://github.com/vshulcz/deja-vu/issues/new?template=parser-request.yml"
+        }
+      },
+      "surfaces": {
+        "digest": {
+          "status": "no",
+          "proof": "blocked",
+          "note": "JoyClaw 0.2.1 has no prompt-log or status surface a digest could be served into",
+          "source": "https://github.com/vshulcz/deja-vu/issues/new?template=parser-request.yml"
+        },
+        "prompt": {
+          "status": "no",
+          "proof": "blocked",
+          "note": "no UserPromptSubmit hook exists to serve recall on; the Electron client exposes no hook runner",
+          "source": "https://github.com/vshulcz/deja-vu/issues/new?template=parser-request.yml"
+        },
+        "pre_tool": {
+          "status": "no",
+          "proof": "blocked",
+          "note": "no PreToolUse hook surface exists, so a file or command decision cannot reach the model before it acts",
+          "source": "https://github.com/vshulcz/deja-vu/issues/new?template=parser-request.yml"
+        },
+        "failure": {
+          "status": "no",
+          "proof": "blocked",
+          "note": "no PostToolUse hook surface exists, so a failed command cannot be answered from past runs",
+          "source": "https://github.com/vshulcz/deja-vu/issues/new?template=parser-request.yml"
+        },
+        "compaction_reset": {
+          "status": "no",
+          "proof": "blocked",
+          "note": "no compaction hook exists; the pi-family transcript still records compaction summaries that the index reads",
+          "source": "https://github.com/vshulcz/deja-vu/issues/new?template=parser-request.yml"
+        },
+        "compaction_capture": {
+          "status": "no",
+          "proof": "blocked",
+          "note": "no hook surface to capture a compaction event from",
+          "source": "https://github.com/vshulcz/deja-vu/issues/new?template=parser-request.yml"
+        },
+        "compaction_packet": {
+          "status": "no",
+          "proof": "blocked",
+          "note": "no hook surface to deliver a compaction packet through",
+          "source": "https://github.com/vshulcz/deja-vu/issues/new?template=parser-request.yml"
+        },
+        "mcp": {
+          "status": "no",
+          "proof": "blocked",
+          "note": "JoyClaw has no MCP client to register deja's server with; its history is searchable from every MCP-capable agent deja serves",
+          "source": "https://github.com/vshulcz/deja-vu/issues/new?template=parser-request.yml"
+        },
+        "handoff": {
+          "status": "partial",
+          "proof": "stand",
+          "note": "paste only: JoyClaw has no CLI to reopen a session, so deja prints the packet to paste",
+          "source": "https://github.com/vshulcz/deja-vu/issues/new?template=parser-request.yml"
+        },
+        "session_end": {
+          "status": "no",
+          "proof": "blocked",
+          "note": "no SessionEnd hook exists to drop a live session stamp",
+          "source": "https://github.com/vshulcz/deja-vu/issues/new?template=parser-request.yml"
+        },
+        "rules": {
+          "status": "no",
+          "proof": "blocked",
+          "note": "JoyClaw reads no user-level rules file a third party can write; the runtime's own scope is the only instructions file",
+          "source": "https://github.com/vshulcz/deja-vu/issues/new?template=parser-request.yml"
+        },
+        "statusline": {
+          "status": "no",
+          "proof": "blocked",
+          "note": "the Electron client has no status line, footer or toast a third party can write to",
+          "source": "https://github.com/vshulcz/deja-vu/issues/new?template=parser-request.yml"
+        },
+        "reader": {
+          "status": "yes",
+          "proof": "fixture",
+          "note": "internal/sources/joyclaw.go reuses parsePiShaped for pi-family v3 transcripts; no real local transcripts existed on the verified machine",
+          "source": "https://github.com/vshulcz/deja-vu/issues/new?template=parser-request.yml"
+        }
+      }
+    },
+    {
       "id": "doubao",
       "store_paths": [
         "%LOCALAPPDATA%\\Doubao\\User Data\\<profile>\\IndexedDB\\chrome_doubao-chat_0.indexeddb.leveldb\\",

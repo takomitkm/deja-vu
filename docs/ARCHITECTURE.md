@@ -5,7 +5,7 @@ This document is for people changing `deja` internals.
 ## Source parsers
 
 Parsers live in `internal/sources` and return `[]model.Session`. The table is
-what the loader registers: the fifty-five coding agents plus deja's own notes,
+what the loader registers: the fifty-six coding agents plus deja's own notes,
 which is what `deja doctor --sources` prints. `docs/registry/` describes each store's
 layout in detail, and `internal/sources/registry_test.go` checks that index
 against the loader list.
@@ -38,6 +38,7 @@ keeping real links inside a store out of the walk.
 | Goose | `goose.go`, `goose_lineage.go` | legacy JSONL sessions and the newer SQLite session store; a `sub_agent` row with `parent_session_id` read as its parent's child, a fork found by the message ids it copied and read as its own turns |
 | Kimi Code | `kimi.go` | per-agent `wire.jsonl` under `~/.kimi-code/sessions` |
 | OpenClaw | `openclaw.go` | append-only pi-format JSONL under `~/.openclaw/agents` |
+| JoyClaw | `joyclaw.go` | pi-family v3 JSONL under `%APPDATA%\JoyClaw\state\agents` (macOS/Linux: app config/state) |
 | omp (Oh My Pi) | `omp.go` | JSONL transcripts under `~/.omp/agent/sessions` and each profile beside it |
 | prime-agent (PrimeIntellect) | `prime.go` | JSONL transcripts under `~/.prime/agent/sessions` |
 | DeepSeek Harness | `deepseek.go` | zstd-compressed session JSONL under `~/.dsh/sessions` |

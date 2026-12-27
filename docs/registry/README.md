@@ -24,6 +24,7 @@ This registry records observed on-disk session formats for the harnesses that de
 | [GigaCode CLI](gigacode.md) | JSONL transcript under `~/.gigacode/projects/`, plus subagent logs |
 | [Qoder](qoder.md) | JSONL transcript |
 | [pi](pi.md) | JSONL transcript |
+| [JoyClaw](joyclaw.md) | pi-family v3 JSONL transcript under the Electron app's state/agents |
 | [omp (Oh My Pi)](omp.md) | JSONL transcript |
 | [prime-agent (PrimeIntellect)](prime.md) | JSONL transcript |
 | [Cline](cline.md) | task JSON, two store generations |
