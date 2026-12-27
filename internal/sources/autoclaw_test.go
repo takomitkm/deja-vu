@@ -65,7 +65,7 @@ func TestAutoClawParseSyntheticFixture(t *testing.T) {
 	}
 	// Folded projections: 2 user, 2 assistant, 1 summary, 1 command. The
 	// reasoning, answer and tool_call projection rows add no messages.
-	var roles map[string]int = map[string]int{}
+	roles := map[string]int{}
 	for _, m := range alpha.Messages {
 		roles[m.Role]++
 		if m.Time.IsZero() {
@@ -180,13 +180,13 @@ func TestAutoClawDefaultRoot(t *testing.T) {
 		{"windows appdata", "windows", "/home/u", `C:\Users\u\AppData\Roaming`, "/home/u/.config",
 			under(`C:\Users\u\AppData\Roaming`)},
 		{"windows home fallback", "windows", "/home/u", "", "",
-			under(filepath.Join("/home/u", "AppData", "Roaming"))},
+			under("/home/u/AppData/Roaming")},
 		{"windows empty", "windows", "", "", "", nil},
 		{"linux xdg", "linux", "/home/u", "", "/home/u/.config", under("/home/u/.config")},
-		{"linux home fallback", "linux", "/home/u", "", "", under(filepath.Join("/home/u", ".config"))},
+		{"linux home fallback", "linux", "/home/u", "", "", under("/home/u/.config")},
 		{"linux empty", "linux", "", "", "", nil},
 		{"darwin application support", "darwin", "/Users/u", "", "",
-			under(filepath.Join("/Users/u", "Library", "Application Support"))},
+			under("/Users/u/Library/Application Support")},
 		{"darwin empty", "darwin", "", "", "", nil},
 	}
 	for _, tc := range cases {
@@ -259,11 +259,11 @@ func TestAutoClawSinceAndIncrementalWatermark(t *testing.T) {
 	root := t.TempDir()
 	t.Setenv("DEJA_AUTOCLAW_ROOT", root)
 	claimed := filepath.Join(root, "accounts", "2f3cf10033b5a7454543191655ee4e63638054f200bd984615deb1bfdec12c23", "runtime", "runtime.sqlite")
-	if err := os.MkdirAll(filepath.Dir(claimed), 0o755); err != nil {
-		t.Fatal(err)
+	if mkErr := os.MkdirAll(filepath.Dir(claimed), 0o755); mkErr != nil {
+		t.Fatal(mkErr)
 	}
-	if err := os.WriteFile(claimed, []byte("synthetic"), 0o600); err != nil {
-		t.Fatal(err)
+	if wrErr := os.WriteFile(claimed, []byte("synthetic"), 0o600); wrErr != nil {
+		t.Fatal(wrErr)
 	}
 	// A watermark before both returns whole sessions, not tails.
 	since, err := ParseAutoClawDBSince(db, time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
@@ -286,8 +286,8 @@ func TestAutoClawSinceAndIncrementalWatermark(t *testing.T) {
 	// An incremental pass on a changed DB sees the appended turn.
 	appendSQL := `insert into neutral_session_entries values ` +
 		`('sess-beta','run-b1:request:2',null,8,'run-b1','request','{"data":{"text":"synthetic follow-up"}}','2026-12-02T11:05:00.000Z');`
-	if out, err := exec.CommandContext(t.Context(), "sqlite3", db, appendSQL).CombinedOutput(); err != nil {
-		t.Fatalf("append row: %v: %s", err, out)
+	if out, cmdErr := exec.CommandContext(t.Context(), "sqlite3", db, appendSQL).CombinedOutput(); cmdErr != nil {
+		t.Fatalf("append row: %v: %s", cmdErr, out)
 	}
 	updated, err := kind.ParseFrom(db, 0, time.Date(2026, 12, 2, 11, 4, 0, 0, time.UTC).UnixNano())
 	if err != nil {
@@ -546,8 +546,8 @@ func TestAutoClawEntryDecodeEdges(t *testing.T) {
 		`('sess-beta','e16',null,24,'run-b1','reasoning','{"data":{"text":"ignored reasoning projection"}}','2026-12-02T11:10:16.000Z')`,
 	}
 	sql := `insert into neutral_session_entries values ` + strings.Join(rows, ",") + `;`
-	if out, err := exec.CommandContext(t.Context(), "sqlite3", db, sql).CombinedOutput(); err != nil {
-		t.Fatalf("insert synthetic rows: %v: %s", err, out)
+	if out, cmdErr := exec.CommandContext(t.Context(), "sqlite3", db, sql).CombinedOutput(); cmdErr != nil {
+		t.Fatalf("insert synthetic rows: %v: %s", cmdErr, out)
 	}
 	ss, err := ParseAutoClawDB(db)
 	if err != nil {
@@ -568,8 +568,8 @@ func TestAutoClawEntryDecodeEdges(t *testing.T) {
 	}
 	// A session with metadata but no entries is skipped from the parse result.
 	sql = `insert into work_sessions(session_id, created_at, updated_at, title, deleted_at) values ('sess-empty','2026-12-05T00:00:00.000Z','2026-12-05T00:00:01.000Z','Empty',null);`
-	if out, err := exec.CommandContext(t.Context(), "sqlite3", db, sql).CombinedOutput(); err != nil {
-		t.Fatalf("insert empty session: %v: %s", err, out)
+	if out, cmdErr := exec.CommandContext(t.Context(), "sqlite3", db, sql).CombinedOutput(); cmdErr != nil {
+		t.Fatalf("insert empty session: %v: %s", cmdErr, out)
 	}
 	ss, err = ParseAutoClawDB(db)
 	if err != nil {
