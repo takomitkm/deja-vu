@@ -74,7 +74,7 @@ func QwenWorkProjectsDirs() []string {
 // QwenWorkSessionFiles lists every JSONL transcript under the projects roots.
 func QwenWorkSessionFiles() []string {
 	dirs := QwenWorkProjectsDirs()
-	var out []string
+	out := make([]string, 0, len(dirs))
 	for _, dir := range dirs {
 		out = append(out, walkFiles(dir, func(p string) bool {
 			return ingestio.HasExt(p, ".jsonl")

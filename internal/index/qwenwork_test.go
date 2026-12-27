@@ -58,8 +58,8 @@ func TestQwenWorkIndexesCanonicalSQLiteStore(t *testing.T) {
 	}
 	cmd := exec.CommandContext(t.Context(), "sqlite3", db)
 	cmd.Stdin = strings.NewReader(string(schema))
-	if out, cmdErr := cmd.CombinedOutput(); cmdErr != nil {
-		t.Fatalf("build qwenwork store: %v: %s", cmdErr, out)
+	if out, seedErr := cmd.CombinedOutput(); seedErr != nil {
+		t.Fatalf("build qwenwork store: %v: %s", seedErr, out)
 	}
 	dir := filepath.Join(tmp, "idx")
 	if err := Ensure(dir, "", true, nil); err != nil {
