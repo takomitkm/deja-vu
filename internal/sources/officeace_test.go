@@ -649,10 +649,6 @@ func TestOfficeAcePortableInstallDiscovery(t *testing.T) {
 
 // Only <root>/<thread>/<lo>-<hi>.json is an event shard. A shard-named file
 // directly under the events root, or one nested deeper under a thread
-// directory, is neither discovered nor claimed by the registrys
-
-// Only <root>/<thread>/<lo>-<hi>.json is an event shard. A shard-named file
-// directly under the events root, or one nested deeper under a thread
 // directory, is neither discovered nor claimed by the registry's Match
 // predicate: every reader folds a shard into its parent directory, so a loose
 // match hands the wrong directory to the parser.
