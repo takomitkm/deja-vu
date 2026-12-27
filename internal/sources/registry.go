@@ -833,7 +833,7 @@ func harnessTable() []Harness { //nolint:funlen // one entry per supported harne
 				Name:     "openclaw-db",
 				dbBacked: true,
 				Match: func(p string) bool {
-					return hasBase(p, "openclaw-agent.sqlite") && ingestio.UnderRoot(p, OpenClawRoot())
+					return hasBase(p, "openclaw-agent.sqlite") && !joyclawOwnsPath(p) && ingestio.UnderRoot(p, OpenClawRoot())
 				},
 				Parse:           dbParse(ParseOpenClawDB, ParseOpenClawDBSince),
 				ParseFrom:       dbParseFrom(ParseOpenClawDB, ParseOpenClawDBSince),

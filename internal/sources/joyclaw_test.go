@@ -110,6 +110,104 @@ func TestJoyClawDefaultRootsAndPathExclusivity(t *testing.T) {
 	}
 }
 
+// JoyClaw points OPENCLAW_STATE_DIR at its own state directory, so OpenClaw's
+// root, sidecar scan and per-agent store scan walk JoyClaw's tree as well. A
+// JoyClaw sessions.json (or models.json, or any agent SQLite under that state)
+// is JoyClaw's: OpenClaw's sidecar list, agent-DB list and openclaw-db kind all
+// decline it, while an OpenClaw store outside JoyClaw's state keeps its own.
+func TestOpenClawDeclinesJoyClawStateSidecarsAndStores(t *testing.T) {
+	tmp := joyclawEnv(t)
+	wantState := filepath.Join(tmp, "appdata", "JoyClaw", "state")
+	if runtime.GOOS != "windows" {
+		wantState = filepath.Join(tmp, "home", ".config", "JoyClaw", "state")
+	}
+	t.Setenv("OPENCLAW_STATE_DIR", wantState)
+	root := filepath.Join(wantState, "agents")
+	sidecar := filepath.Join(root, "main", "sessions", "sessions.json")
+	transcript := joyclawSessionPath(root, "main", "synthetic-sidecar")
+	models := filepath.Join(root, "main", "agent", "models.json")
+	db := filepath.Join(root, "main", "agent", "openclaw-agent.sqlite")
+	for _, p := range []string{sidecar, transcript, models, db} {
+		joyclawWrite(t, p, "{}")
+	}
+
+	if got := OpenClawSidecarFiles(); len(got) != 0 {
+		t.Errorf("OpenClawSidecarFiles claimed JoyClaw files: %v", got)
+	}
+	if got := OpenClawAgentDBs(); len(got) != 0 {
+		t.Errorf("OpenClawAgentDBs claimed a JoyClaw store: %v", got)
+	}
+	if ocdb := findKind(t, allHarnesses(), "openclaw-db"); ocdb.Match(db) {
+		t.Errorf("openclaw-db kind matched JoyClaw's path %q", db)
+	}
+	if got := KindForPath(db); got != "" {
+		t.Errorf("KindForPath(%q) = %q, want no kind", db, got)
+	}
+	if got := JoyClawSidecarFiles(); !slices.Equal(got, []string{sidecar}) {
+		t.Errorf("JoyClawSidecarFiles = %v, want [%s]", got, sidecar)
+	}
+
+	// A real OpenClaw store outside JoyClaw's state keeps its sidecars and
+	// per-agent SQLite store.
+	ocState := filepath.Join(tmp, "openclaw-state")
+	ocRoot := filepath.Join(ocState, "agents")
+	t.Setenv("OPENCLAW_STATE_DIR", ocState)
+	ocSidecar := filepath.Join(ocRoot, "main", "sessions", "sessions.json")
+	ocDB := filepath.Join(ocRoot, "main", "agent", "openclaw-agent.sqlite")
+	for _, p := range []string{ocSidecar, ocDB} {
+		joyclawWrite(t, p, "{}")
+	}
+	if got := OpenClawSidecarFiles(); !slices.Equal(got, []string{ocSidecar}) {
+		t.Errorf("OpenClawSidecarFiles = %v, want [%s]", got, ocSidecar)
+	}
+	if got := OpenClawAgentDBs(); !slices.Equal(got, []string{ocDB}) {
+		t.Errorf("OpenClawAgentDBs = %v, want [%s]", got, ocDB)
+	}
+}
+
+// On Windows one directory has many spellings: %APPDATA% is what the
+// environment wrote, a hook or config can hand the state path over in another
+// case or with forward slashes, and the filesystem treats them as one. The
+// guard folds case (EqualFold) there; on POSIX /JoyClaw and /joyclaw are two
+// different directories and stay distinct.
+func TestJoyClawUnderStateCanonicalAndWindowsCase(t *testing.T) {
+	const winState = `C:\Users\Synthetic\AppData\Roaming\JoyClaw\state`
+	cases := []struct {
+		name  string
+		goos  string
+		state string
+		p     string
+		want  bool
+	}{
+		{"windows inside same case", "windows", winState, winState + `\tasks\runs.sqlite`, true},
+		{"windows inside case-folded", "windows", winState, `c:\users\synthetic\appdata\roaming\joyclaw\STATE\agents\main\sessions\s.jsonl`, true},
+		{"windows inside forward slashes", "windows", winState, `C:/Users/Synthetic/AppData/Roaming/JoyClaw/state/agents/main/sessions/s.jsonl`, true},
+		{"windows sibling prefix", "windows", winState, `C:\Users\Synthetic\AppData\Roaming\JoyClaw\state-alt\agents\main\sessions\s.jsonl`, false},
+		{"windows state itself", "windows", winState, winState, false},
+		{"posix inside", "linux", "/home/synth/.config/JoyClaw/state", "/home/synth/.config/JoyClaw/state/agents/main/sessions/s.jsonl", true},
+		{"posix case differs", "linux", "/home/synth/.config/JoyClaw/state", "/home/synth/.config/joyclaw/state/agents/main/sessions/s.jsonl", false},
+		{"posix sibling prefix", "linux", "/home/synth/.config/JoyClaw/state", "/home/synth/.config/JoyClaw/state-alt/x", false},
+		{"empty path", "windows", winState, "", false},
+		{"empty state", "windows", "", winState + `\x`, false},
+	}
+	for _, tc := range cases {
+		if got := underJoyClawStateFor(tc.goos, tc.state, tc.p); got != tc.want {
+			t.Errorf("%s: underJoyClawStateFor(%q, %q, %q) = %v, want %v", tc.name, tc.goos, tc.state, tc.p, got, tc.want)
+		}
+	}
+	if runtime.GOOS != "windows" {
+		tmp := joyclawEnv(t)
+		state := filepath.Join(tmp, "home", ".config", "JoyClaw", "state")
+		if !underJoyClawState(filepath.Join(state, "agents", "main", "sessions", "s.jsonl")) {
+			t.Error("underJoyClawState rejected a path inside JoyClaw's state")
+		}
+		lower := filepath.Join(tmp, "home", ".config", "joyclaw", "state", "agents", "main", "sessions", "s.jsonl")
+		if underJoyClawState(lower) {
+			t.Error("underJoyClawState folded case on POSIX, where JoyClaw and joyclaw are different directories")
+		}
+	}
+}
+
 func TestJoyClawRootOverridesAndPlatformDirs(t *testing.T) {
 	tmp := joyclawEnv(t)
 	home := filepath.Join(tmp, "home")

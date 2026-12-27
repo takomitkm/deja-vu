@@ -2,6 +2,7 @@ package sources
 
 import (
 	"os"
+	"path"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -145,13 +146,46 @@ func joyclawProject(path string) string {
 // directory. OpenClaw's Match uses it to decline the pi-shaped transcripts
 // JoyClaw writes under its OPENCLAW_STATE_DIR override.
 func underJoyClawState(p string) bool {
-	state := filepath.Clean(JoyClawStateDir())
+	return underJoyClawStateFor(runtime.GOOS, JoyClawStateDir(), p)
+}
+
+// underJoyClawStateFor answers underJoyClawState for an explicit host OS and
+// state directory, so the Windows comparison is testable from a POSIX runner.
+//
+// Both sides are canonicalised first — cleaned, leading slashes. On Windows
+// the prefix is compared with EqualFold, as the filesystem there does: APPDATA
+// hands over C:\Users\X\AppData\Roaming\JoyClaw\state and a hook or a config
+// may spell the same directory in another case (c:\users\x\...\joyclaw\STATE),
+// and a byte-exact prefix let OpenClaw claim JoyClaw's transcript again. On
+// POSIX case stays significant: /JoyClaw and /joyclaw are two directories.
+func underJoyClawStateFor(goos, state, p string) bool {
 	if state == "" || p == "" {
 		return false
 	}
-	prefix := state
-	if !strings.HasSuffix(prefix, string(filepath.Separator)) {
-		prefix += string(filepath.Separator)
+	canon := func(s string) string {
+		if goos == "windows" {
+			s = slashed(s)
+		} else {
+			s = filepath.ToSlash(s)
+		}
+		return path.Clean(s)
 	}
-	return strings.HasPrefix(filepath.Clean(p), prefix)
+	prefix := canon(state)
+	if !strings.HasSuffix(prefix, "/") {
+		prefix += "/"
+	}
+	clean := canon(p)
+	if goos == "windows" {
+		return len(clean) >= len(prefix) && strings.EqualFold(clean[:len(prefix)], prefix)
+	}
+	return strings.HasPrefix(clean, prefix)
+}
+
+// joyclawOwnsPath reports whether p belongs to JoyClaw's store rather than
+// OpenClaw's: inside the state directory JoyClaw hands OpenClaw as
+// OPENCLAW_STATE_DIR, or a JoyClaw transcript under the agents root. Every
+// OpenClaw surface — transcript match, sidecar list, per-agent SQLite stores —
+// asks it first, so one JoyClaw file is never claimed or listed twice.
+func joyclawOwnsPath(p string) bool {
+	return underJoyClawState(p) || JoyClawUnderRoot(p)
 }
