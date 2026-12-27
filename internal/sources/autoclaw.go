@@ -206,10 +206,17 @@ func IsAutoClawDB(p string) bool {
 }
 
 // LoadAutoClaw reads every AutoClaw account store across all channel roots on
-// this machine.
+// this machine. Each store is handed to dbRead, like the other SQLite sources:
+// while the sqlite3 CLI is missing or broken SkipReason names the harness, and
+// the same store counted as unread every pass would make each pass exit 3 over
+// a tool (#794).
 func LoadAutoClaw() []model.Session {
-	files := AutoClawDBs()
-	return parseFiles(files, ParseAutoClawDB)
+	var all []model.Session //nolint:prealloc // each account store adds an unknown number of sessions
+	for _, db := range AutoClawDBs() {
+		ss, err := ParseAutoClawDB(db)
+		all = append(all, dbRead(db, ss, err)...)
+	}
+	return all
 }
 
 // ParseAutoClawDB reads sessions from one AutoClaw runtime.sqlite.
@@ -217,14 +224,29 @@ func ParseAutoClawDB(db string) ([]model.Session, error) {
 	return parseAutoClawDBWhere(db, "")
 }
 
-// ParseAutoClawDBSince reads whole sessions that gained an entry after t.
+// autoclawLiveFilter excludes the entries of a soft-deleted session. AutoClaw
+// marks a deletion on work_sessions rather than removing the row, and the entry
+// stream keeps every turn it committed: the entry read has to carry the same
+// `deleted_at is null` guard the metadata read uses, or a deleted conversation
+// is indexed again. A session with no work_sessions row at all is not a
+// deleted one and stays.
+const autoclawLiveFilter = `not exists (select 1 from work_sessions ds` +
+	` where ds.session_id = e.session_id and ds.deleted_at is not null)`
+
+// ParseAutoClawDBSince reads whole sessions that gained an entry after t, or
+// whose metadata moved after it. work_sessions.updated_at is a candidate too:
+// a rename or a workspace change writes no entry row, and the since read
+// replaces what the index holds for a session it hands back — so a session the
+// cursor skips keeps the title it had before the rename for the life of the
+// index, or until a cold rebuild.
 func ParseAutoClawDBSince(db string, t time.Time) ([]model.Session, error) {
 	if t.IsZero() {
 		return ParseAutoClawDB(db)
 	}
-	cutoff := t.Add(-time.Second).UTC().Format(time.RFC3339Nano)
-	where := " where e.session_id in (select session_id from neutral_session_entries where committed_at > '" + sqlEscape(cutoff) + "')"
-	return parseAutoClawDBWhere(db, where)
+	cutoff := sqlEscape(t.Add(-time.Second).UTC().Format(time.RFC3339Nano))
+	return parseAutoClawDBWhere(db,
+		`(e.session_id in (select session_id from neutral_session_entries where committed_at > '`+cutoff+`')`+
+			` or e.session_id in (select session_id from work_sessions where updated_at > '`+cutoff+`'))`)
 }
 
 // autoclawEntryRow is one neutral session entry streamed from SQLite.
@@ -259,6 +281,13 @@ type autoclawAssistantData struct {
 	Text      string             `json:"text"`
 	ToolCalls []autoclawToolCall `json:"toolCalls"`
 	StartedAt string             `json:"startedAt"`
+	Model     autoclawModel      `json:"model"`
+}
+
+// autoclawModel is the `model` object the request and assistant rows carry:
+// AutoClaw names the model of a turn as {"model":{"model":"<id>"}}.
+type autoclawModel struct {
+	Model string `json:"model"`
 }
 
 // autoclawPayload is the neutral-session-entry-v2 envelope.
@@ -292,7 +321,11 @@ func parseAutoClawDBWhere(db, where string) ([]model.Session, error) {
 	q := `select json_object('session_id',cast(e.session_id as text),'entry_id',cast(e.entry_id as text),` +
 		`'seq',coalesce(e.session_seq,0),'type',cast(e.entry_type as text),` +
 		`'payload',cast(e.payload as text),'at',cast(e.committed_at as text)) ` +
-		`from neutral_session_entries e` + where + ` order by e.session_id, e.session_seq, e.rowid`
+		`from neutral_session_entries e where ` + autoclawLiveFilter
+	if where != "" {
+		q += ` and (` + where + `)`
+	}
+	q += ` order by e.session_id, e.session_seq, e.rowid`
 	cmd, stopRead := sqliteReadCmd(db, q)
 	defer stopRead()
 	dec, err := sqliteRows(cmd)
@@ -303,9 +336,11 @@ func parseAutoClawDBWhere(db, where string) ([]model.Session, error) {
 	by := map[string]*model.Session{}
 	var order []string
 	calls := map[autoclawCallKey]autoclawToolCall{}
-	// foldedAssistant marks assistant rows whose projections were already
-	// accounted for, so a duplicate rowid never adds a second message.
-	foldedAssistant := map[string]bool{}
+	// seenEntries is keyed by (session_id, entry_id): a replayed WAL version
+	// or a duplicated rowid hands the same committed entry back, and applying
+	// it twice would add a second message, a second compaction summary, or a
+	// second ToolErrors charge for one failed call.
+	seenEntries := map[autoclawEntryKey]bool{}
 	rows := 0
 	var decodeErr error
 	for dec.More() {
@@ -318,6 +353,11 @@ func parseAutoClawDBWhere(db, where string) ([]model.Session, error) {
 		if r.SessionID == "" || r.EntryID == "" {
 			continue
 		}
+		key := autoclawEntryKey{r.SessionID, r.EntryID}
+		if seenEntries[key] {
+			continue
+		}
+		seenEntries[key] = true
 		s := by[r.SessionID]
 		if s == nil {
 			m := meta[r.SessionID]
@@ -345,7 +385,7 @@ func parseAutoClawDBWhere(db, where string) ([]model.Session, error) {
 				s.Updated = at
 			}
 		}
-		autoclawApplyEntry(s, calls, foldedAssistant, r, at)
+		autoclawApplyEntry(s, calls, r, at)
 	}
 	if decodeErr != nil {
 		return nil, decodeErr
@@ -414,18 +454,41 @@ const autoclawMetaQuery = `select json_object('id',cast(s.session_id as text),` 
 	`order by r.accept_order limit 1),''))) ` +
 	`from work_sessions s where s.deleted_at is null`
 
+// autoclawDBHasSchema reports whether the store names both AutoClaw tables. A
+// probe that cannot run answers true — the way devinDBHasTable answers — so a
+// store sqlite3 refuses (a corrupt file, a locked one) reaches the metadata
+// query below and its error is reported, rather than reading as an empty store.
 func autoclawDBHasSchema(db string) bool {
-	return devinDBTableExists(db, "neutral_session_entries") && devinDBTableExists(db, "work_sessions")
+	return autoclawDBTableMaybe(db, "neutral_session_entries") && autoclawDBTableMaybe(db, "work_sessions")
+}
+
+func autoclawDBTableMaybe(db, table string) bool {
+	out, err := sqliteOutput(db, `select count(*) from sqlite_master where type='table' and name='`+table+`'`)
+	return err != nil || strings.TrimSpace(string(out)) != "0"
 }
 
 // autoclawCallKey identifies a tool call within one session.
 type autoclawCallKey struct{ session, id string }
 
+// autoclawSetModel records the model a request or assistant row names. Rows
+// arrive in session_seq order, so a later non-empty model replaces an earlier
+// one and the last one the session ran wins; a row with no model object leaves
+// what the previous row recorded.
+func autoclawSetModel(s *model.Session, m autoclawModel) {
+	if id := strings.TrimSpace(m.Model); id != "" {
+		s.SetModel("", id)
+	}
+}
+
+// autoclawEntryKey is the idempotency key of one neutral entry: the entry id
+// is only unique inside its session, so the pair is what identifies a row.
+type autoclawEntryKey struct{ session, entry string }
+
 // autoclawApplyEntry turns one neutral entry into messages and work records.
 // reasoning, answer and tool_call rows are projections of the assistant row
 // that declared them: their bodies are folded into that assistant message
 // rather than emitted as duplicate turns.
-func autoclawApplyEntry(s *model.Session, calls map[autoclawCallKey]autoclawToolCall, folded map[string]bool, r autoclawEntryRow, at time.Time) {
+func autoclawApplyEntry(s *model.Session, calls map[autoclawCallKey]autoclawToolCall, r autoclawEntryRow, at time.Time) {
 	var payload autoclawPayload
 	if json.Unmarshal([]byte(r.Payload), &payload) != nil {
 		return
@@ -433,12 +496,14 @@ func autoclawApplyEntry(s *model.Session, calls map[autoclawCallKey]autoclawTool
 	switch r.Type {
 	case "request":
 		var d struct {
-			Text            string `json:"text"`
-			EffectivePrompt string `json:"effectivePrompt"`
+			Text            string        `json:"text"`
+			EffectivePrompt string        `json:"effectivePrompt"`
+			Model           autoclawModel `json:"model"`
 		}
 		if json.Unmarshal(payload.Data, &d) != nil {
 			return
 		}
+		autoclawSetModel(s, d.Model)
 		text := strings.TrimSpace(d.Text)
 		if text == "" {
 			text = strings.TrimSpace(d.EffectivePrompt)
@@ -451,13 +516,10 @@ func autoclawApplyEntry(s *model.Session, calls map[autoclawCallKey]autoclawTool
 		if json.Unmarshal(payload.Data, &d) != nil {
 			return
 		}
+		autoclawSetModel(s, d.Model)
 		// The assistant row is the canonical owner of reasoning, text, and
-		// tool calls. Keep the first row per entry id so a duplicate rowid or
-		// replayed WAL version does not emit a second message.
-		if folded[r.EntryID] {
-			return
-		}
-		folded[r.EntryID] = true
+		// tool calls. The entry id dedupe in the row loop keeps a duplicate
+		// rowid or replayed WAL version from emitting a second message.
 		text := autoclawAssistantText(d)
 		if text != "" {
 			s.Messages = append(s.Messages, model.Message{Role: "assistant", Text: text, Time: at})

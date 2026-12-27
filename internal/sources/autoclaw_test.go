@@ -218,12 +218,16 @@ func TestAutoClawMissingAndCorruptStores(t *testing.T) {
 	if ss, err := ParseAutoClawDB(empty); err != nil || len(ss) != 0 {
 		t.Errorf("empty store = %v, %v", ss, err)
 	}
+	// A store sqlite3 refuses is reported rather than read as an empty one: a
+	// schema probe that cannot run answers true, the way devin's does, so the
+	// error surfaces here instead of the account looking like it held no
+	// conversation at all.
 	corrupt := filepath.Join(t.TempDir(), "runtime.sqlite")
 	if err := os.WriteFile(corrupt, []byte("SQLite format 3\x00corrupt"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if ss, err := ParseAutoClawDB(corrupt); err != nil || len(ss) != 0 {
-		t.Errorf("corrupt store = %v, %v", ss, err)
+	if ss, err := ParseAutoClawDB(corrupt); err == nil || len(ss) != 0 {
+		t.Errorf("corrupt store = %v, %v, want an error and no sessions", ss, err)
 	}
 	if !SQLite3Available() {
 		return
@@ -325,6 +329,142 @@ func TestAutoClawHelperBranches(t *testing.T) {
 	}
 	if got := autoclawShellCommand(autoclawToolCall{Name: "exec", Input: []byte(`{bad`)}); got != "" {
 		t.Errorf("bad exec input = %q", got)
+	}
+}
+
+// A soft-deleted session keeps its entry rows: AutoClaw marks the deletion on
+// work_sessions and never removes the turns it committed. The reader must
+// leave the whole conversation out of the index, in the full read and in the
+// since read alike.
+func TestAutoClawSoftDeletedSessionIsNotIndexed(t *testing.T) {
+	db := autoclawFixture(t)
+	// Give the deleted session entries, as the app leaves them behind.
+	sql := `insert into neutral_session_entries values ` +
+		`('sess-gone','run-g1:request',null,1,'run-g1','request','{"data":{"text":"synthetic deleted turn"}}','2026-12-03T12:00:30.000Z');`
+	if out, err := exec.CommandContext(t.Context(), "sqlite3", db, sql).CombinedOutput(); err != nil {
+		t.Fatalf("insert deleted entry: %v: %s", err, out)
+	}
+	ss, err := ParseAutoClawDB(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range ss {
+		if s.ID == "sess-gone" {
+			t.Errorf("the soft-deleted session was indexed: %+v", s)
+		}
+	}
+	if len(ss) != 2 {
+		t.Errorf("sessions = %d, want the 2 live ones", len(ss))
+	}
+	// The since read must skip it too: its entries are newer than the
+	// watermark, so only the deleted_at guard keeps it out.
+	since, err := ParseAutoClawDBSince(db, time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range since {
+		if s.ID == "sess-gone" {
+			t.Errorf("the soft-deleted session came back in the since read: %+v", s)
+		}
+	}
+}
+
+// A rename or a workspace change writes no entry row, so the since cursor
+// that only asks for new entries never hears of it and the session keeps the
+// title the index already holds. work_sessions.updated_at is the other clock
+// the store moves, so it is a candidate too — and the session comes back
+// whole, not as a tail.
+func TestAutoClawSincePicksUpAMetadataOnlyChange(t *testing.T) {
+	db := autoclawFixture(t)
+	// A rename of a session whose entries are all older than the watermark.
+	sql := `update work_sessions set title='Renamed synthetic beta',` +
+		` updated_at='2026-12-04T00:00:00.000Z' where session_id='sess-beta';`
+	if out, err := exec.CommandContext(t.Context(), "sqlite3", db, sql).CombinedOutput(); err != nil {
+		t.Fatalf("rename: %v: %s", err, out)
+	}
+	since, err := ParseAutoClawDBSince(db, time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC))
+	if err != nil {
+		t.Fatal(err)
+	}
+	beta := autoclawSessionByID(t, since, "sess-beta")
+	if beta.Title != "Renamed synthetic beta" {
+		t.Errorf("the renamed title = %q, want the new one", beta.Title)
+	}
+	full, err := ParseAutoClawDB(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := autoclawSessionByID(t, full, "sess-beta")
+	if len(beta.Messages) != len(want.Messages) {
+		t.Errorf("the since read held %d messages, the full read %d: a metadata change must not read as a tail",
+			len(beta.Messages), len(want.Messages))
+	}
+}
+
+// The entry id is the store's own identity of a committed turn, and it is
+// unique inside a session. A replayed WAL version or a duplicated row hands
+// the same (session, entry) back, and applying it twice would add a second
+// user message, a second compaction summary, or a second tool failure for one
+// call.
+func TestAutoClawDuplicateEntriesAreAppliedOnce(t *testing.T) {
+	db := autoclawFixture(t)
+	// The same request row again under a different sequence number, and the
+	// same failed tool_result row again.
+	sql := `insert into neutral_session_entries values ` +
+		`('sess-beta','run-b1:request',null,20,'run-b1','request','{"data":{"text":"explain synthetic state"}}','2026-12-02T11:00:01.000Z'),` +
+		`('sess-beta','run-b1:tool_result:orphan',null,21,'run-b1','tool_result','{"data":{"toolCallId":"call-orphan","toolName":"read","status":"error","error":{"code":"missing","message":"orphan result"}}}','2026-12-02T11:00:03.000Z'),` +
+		`('sess-alpha','run-a1:compact:synthetic',null,22,'run-a1','compaction','{"data":{"summary":"Synthetic context summary"}}','2026-12-01T10:00:08.000Z');`
+	if out, err := exec.CommandContext(t.Context(), "sqlite3", db, sql).CombinedOutput(); err != nil {
+		t.Fatalf("insert duplicates: %v: %s", err, out)
+	}
+	ss, err := ParseAutoClawDB(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	alpha := autoclawSessionByID(t, ss, "sess-alpha")
+	beta := autoclawSessionByID(t, ss, "sess-beta")
+	users, summaries := 0, 0
+	for _, m := range alpha.Messages {
+		switch m.Role {
+		case model.RoleSummary:
+			summaries++
+		}
+	}
+	for _, m := range beta.Messages {
+		if m.Role == "user" {
+			users++
+		}
+	}
+	if users != 1 {
+		t.Errorf("the duplicated request row produced %d user messages, want 1", users)
+	}
+	if summaries != 1 {
+		t.Errorf("the duplicated compaction row produced %d summaries, want 1", summaries)
+	}
+	if beta.ToolErrors != 1 {
+		t.Errorf("the duplicated tool_result row charged %d tool errors, want 1", beta.ToolErrors)
+	}
+}
+
+// The model a turn ran on is named by the request and the assistant rows. The
+// last non-empty one is the session's model: a row without a model leaves what
+// an earlier row recorded.
+func TestAutoClawModelComesFromTheLastNonEmptyRow(t *testing.T) {
+	db := autoclawFixture(t)
+	ss, err := ParseAutoClawDB(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	alpha := autoclawSessionByID(t, ss, "sess-alpha")
+	if alpha.Model == nil {
+		t.Fatal("the session recorded no model")
+	}
+	if alpha.Model.ID != "synthetic-model-last" {
+		t.Errorf("alpha model = %q, want the last non-empty one", alpha.Model.ID)
+	}
+	beta := autoclawSessionByID(t, ss, "sess-beta")
+	if beta.Model == nil || beta.Model.ID != "synthetic-model-beta" {
+		t.Errorf("beta model = %+v, want synthetic-model-beta", beta.Model)
 	}
 }
 

@@ -784,7 +784,7 @@ func TestDoctorNamesABrokenSQLite3(t *testing.T) {
 // and asked them to report it — two lines above deja naming the missing CLI
 // itself (#792).
 func TestDoctorSeparatesAMissingToolFromAChangedFormat(t *testing.T) {
-	for _, name := range []string{"opencode", "cursor", "grok", "hermes", "goose"} {
+	for _, name := range []string{"opencode", "cursor", "grok", "hermes", "goose", "autoclaw"} {
 		if !storeNeedsSQLite3(name) {
 			t.Errorf("%s reads through the sqlite3 CLI but is not listed", name)
 		}

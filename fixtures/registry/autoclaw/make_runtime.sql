@@ -35,7 +35,7 @@ insert into work_runs values
 -- an answer projection, and a compaction summary.
 insert into neutral_session_entries values
   ('sess-alpha', 'run-a1:request', null, 1, 'run-a1', 'request',
-   '{"data":{"text":"fix synthetic widget","effectivePrompt":"fix synthetic widget","model":{"model":"synthetic-model"},"thinkingLevel":"high"}}', '2026-12-01T10:00:01.000Z'),
+   '{"data":{"text":"fix synthetic widget","effectivePrompt":"fix synthetic widget","model":{"model":"synthetic-model-first"},"thinkingLevel":"high"}}', '2026-12-01T10:00:01.000Z'),
 
   ('sess-alpha', 'run-a1:attachment:0', 'run-a1:request', 2, 'run-a1', 'attachment',
    '{"data":{"attachment":{"kind":"reference","mediaType":"text/plain","name":"notes.txt","byteLength":12}}}', '2026-12-01T10:00:01.000Z'),
@@ -47,7 +47,7 @@ insert into neutral_session_entries values
    '{"data":{"text":"Inspect the synthetic widget first.","model":{"model":"synthetic-model"},"startedAt":"2026-12-01T10:00:02.000Z"}}', '2026-12-01T10:00:02.000Z'),
 
   ('sess-alpha', 'run-a1:model:step:1:attempt:0:assistant', 'run-a1:model:step:1:attempt:0:reasoning', 5, 'run-a1', 'assistant',
-   '{"data":{"content":[{"type":"reasoning","text":"Inspect the synthetic widget first."},{"type":"text","text":"I will inspect the synthetic widget."}],"text":"I will inspect the synthetic widget.","toolCalls":[{"id":"call-1","name":"exec","input":{"command":"echo synthetic-check"}},{"id":"call-2","name":"read","input":{"path":"widget.go"}}],"model":{"model":"synthetic-model"},"finishReason":"tool-calls","thinkingLevel":"high","usage":{"input":100,"output":20},"startedAt":"2026-12-01T10:00:02.000Z"}}', '2026-12-01T10:00:03.000Z'),
+   '{"data":{"content":[{"type":"reasoning","text":"Inspect the synthetic widget first."},{"type":"text","text":"I will inspect the synthetic widget."}],"text":"I will inspect the synthetic widget.","toolCalls":[{"id":"call-1","name":"exec","input":{"command":"echo synthetic-check"}},{"id":"call-2","name":"read","input":{"path":"widget.go"}}],"model":{"model":"synthetic-model-mid"},"finishReason":"tool-calls","thinkingLevel":"high","usage":{"input":100,"output":20},"startedAt":"2026-12-01T10:00:02.000Z"}}', '2026-12-01T10:00:03.000Z'),
 
   ('sess-alpha', 'run-a1:tool_call:call-1', 'run-a1:model:step:1:attempt:0:assistant', 6, 'run-a1', 'tool_call',
    '{"data":{"toolCallId":"call-1","toolName":"exec","input":{"command":"echo synthetic-check"}}}', '2026-12-01T10:00:03.000Z'),
@@ -65,7 +65,7 @@ insert into neutral_session_entries values
    '{"data":{"text":"Summarize the synthetic result.","model":{"model":"synthetic-model"},"startedAt":"2026-12-01T10:00:05.000Z"}}', '2026-12-01T10:00:05.000Z'),
 
   ('sess-alpha', 'run-a1:model:step:2:attempt:0:assistant', 'run-a1:model:step:2:attempt:0:reasoning', 11, 'run-a1', 'assistant',
-   '{"data":{"content":[{"type":"reasoning","text":"Summarize the synthetic result."},{"type":"text","text":"Synthetic widget check complete."}],"text":"Synthetic widget check complete.","toolCalls":[],"model":{"model":"synthetic-model"},"finishReason":"stop","usage":{"input":120,"output":30}}}', '2026-12-01T10:00:06.000Z'),
+   '{"data":{"content":[{"type":"reasoning","text":"Summarize the synthetic result."},{"type":"text","text":"Synthetic widget check complete."}],"text":"Synthetic widget check complete.","toolCalls":[],"model":{"model":"synthetic-model-last"},"finishReason":"stop","usage":{"input":120,"output":30}}}', '2026-12-01T10:00:06.000Z'),
 
   ('sess-alpha', 'run-a1:answer', 'run-a1:model:step:2:attempt:0:assistant', 12, 'run-a1', 'answer',
    '{"data":{"text":"Synthetic widget check complete.","finishReason":"stop","model":{"model":"synthetic-model"}}}', '2026-12-01T10:00:06.000Z'),
@@ -74,13 +74,15 @@ insert into neutral_session_entries values
    '{"data":{"summary":"Synthetic context summary","boundaryId":"run-a1:answer","firstKeptEntryId":"run-a1:request","tokensBefore":150}}', '2026-12-01T10:00:08.000Z');
 
 -- Session beta: string content, an orphan tool_result, and a malformed JSON
--- payload that must not cost the good rows.
+-- payload that must not cost the good rows. Its request names no model and
+-- its assistant names one, so the model the session keeps is the last one
+-- that was non-empty.
 insert into neutral_session_entries values
   ('sess-beta', 'run-b1:request', null, 1, 'run-b1', 'request',
    '{"data":{"text":"explain synthetic state","effectivePrompt":"explain synthetic state"}}', '2026-12-02T11:00:01.000Z'),
 
   ('sess-beta', 'run-b1:model:step:1:attempt:0:assistant', 'run-b1:request', 2, 'run-b1', 'assistant',
-   '{"data":{"content":"Synthetic state is deterministic.","text":"Synthetic state is deterministic.","toolCalls":[]}}', '2026-12-02T11:00:02.000Z'),
+   '{"data":{"content":"Synthetic state is deterministic.","text":"Synthetic state is deterministic.","toolCalls":[],"model":{"model":"synthetic-model-beta"}}}', '2026-12-02T11:00:02.000Z'),
 
   ('sess-beta', 'run-b1:answer', 'run-b1:model:step:1:attempt:0:assistant', 3, 'run-b1', 'answer',
    '{"data":{"text":"Synthetic state is deterministic.","finishReason":"stop"}}', '2026-12-02T11:00:02.000Z'),
