@@ -73,7 +73,7 @@ func TestOfficeAceDiscoveryAndIndexIntegration(t *testing.T) {
 }
 
 func officeaceTexts(s model.Session) []string {
-	var out []string
+	out := make([]string, 0, len(s.Messages))
 	for _, m := range s.Messages {
 		out = append(out, m.Text)
 	}

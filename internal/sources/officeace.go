@@ -37,6 +37,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -132,8 +133,9 @@ func OfficeAceEventRoots() []string {
 
 // OfficeAceEventFiles lists every event shard under all known roots.
 func OfficeAceEventFiles() []string {
-	var out []string
-	for _, root := range OfficeAceEventRoots() {
+	roots := OfficeAceEventRoots()
+	out := make([]string, 0, len(roots))
+	for _, root := range roots {
 		out = append(out, walkFiles(root, func(p string) bool {
 			dir := filepath.Dir(p)
 			return filepath.Base(dir) != officeAceEventsDir && isOfficeAceShard(filepath.Base(p))
@@ -142,25 +144,25 @@ func OfficeAceEventFiles() []string {
 	return out
 }
 
-func officeAceShardSpan(base string) (int64, int64, bool) {
+func officeAceShardSpan(base string) (int64, bool) {
 	loStr, hiStr, ok := strings.Cut(base, "-")
 	if !ok || loStr == "" || hiStr == "" {
-		return 0, 0, false
+		return 0, false
 	}
 	hiStr = strings.TrimSuffix(hiStr, filepath.Ext(hiStr))
 	lo, err1 := strconv.ParseInt(loStr, 10, 64)
 	hi, err2 := strconv.ParseInt(hiStr, 10, 64)
 	if err1 != nil || err2 != nil || lo < 0 || hi < lo {
-		return 0, 0, false
+		return 0, false
 	}
-	return lo, hi, true
+	return lo, true
 }
 
 func isOfficeAceShard(base string) bool {
 	if !ingestio.HasExt(base, ".json") || base == officeAceThreadFile {
 		return false
 	}
-	_, _, ok := officeAceShardSpan(base)
+	_, ok := officeAceShardSpan(base)
 	return ok
 }
 
@@ -206,12 +208,7 @@ func IsOfficeAceDB(p string) bool {
 		return false
 	}
 	clean := filepath.Clean(p)
-	for _, db := range OfficeAceDBs() {
-		if clean == db {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(OfficeAceDBs(), clean)
 }
 
 // officeAceDBForDir returns the storage.sqlite beside the conversation-events
@@ -321,8 +318,8 @@ func parseOfficeAceDir(dir string) ([]model.Session, error) {
 		}
 	}
 	sort.Slice(shards, func(i, j int) bool {
-		loI, _, _ := officeAceShardSpan(filepath.Base(shards[i]))
-		loJ, _, _ := officeAceShardSpan(filepath.Base(shards[j]))
+		loI, _ := officeAceShardSpan(filepath.Base(shards[i]))
+		loJ, _ := officeAceShardSpan(filepath.Base(shards[j]))
 		if loI != loJ {
 			return loI < loJ
 		}
@@ -344,9 +341,6 @@ func parseOfficeAceDir(dir string) ([]model.Session, error) {
 		events = append(events, batch...)
 	}
 	if len(events) == 0 {
-		if err != nil {
-			return nil, err
-		}
 		return nil, nil
 	}
 	meta := officeAceReadMeta(dir)
@@ -425,6 +419,7 @@ func officeAceMillisString(s string) time.Time {
 	return officeAceMillis(v)
 }
 
+//nolint:gocognit // one branch per event kind of the on-disk protocol; splitting hides the turn state machine
 func officeAceBuildSession(dir string, events []officeAceEnvelope, meta officeAceThreadInfo) model.Session {
 	s := model.Session{
 		Harness: "officeace",

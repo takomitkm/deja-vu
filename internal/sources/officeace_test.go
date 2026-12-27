@@ -291,10 +291,10 @@ func TestOfficeAceSQLiteMetadataAndDiscovery(t *testing.T) {
 	if IsOfficeAceEventFile(filepath.Join(home, "elsewhere", "conversation-events", "x", "1-2.json")) {
 		t.Fatal("IsOfficeAceEventFile accepted a path outside its root")
 	}
-	if _, _, ok := officeAceShardSpan("thread.json"); ok {
+	if _, ok := officeAceShardSpan("thread.json"); ok {
 		t.Fatal("officeAceShardSpan accepted thread.json")
 	}
-	if _, _, ok := officeAceShardSpan("9-1.json"); ok {
+	if _, ok := officeAceShardSpan("9-1.json"); ok {
 		t.Fatal("officeAceShardSpan accepted an inverted span")
 	}
 	if got := firstTitleLine("  first line\nsecond line "); got != "first line" {
@@ -321,8 +321,8 @@ func TestOfficeAceSQLiteMetadataAndDiscovery(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if out, err := exec.CommandContext(t.Context(), "sqlite3", OfficeAceDB(), string(sql)).CombinedOutput(); err != nil {
-		t.Fatalf("seed sqlite: %v %s", err, out)
+	if seedOut, seedErr := exec.CommandContext(t.Context(), "sqlite3", OfficeAceDB(), string(sql)).CombinedOutput(); seedErr != nil {
+		t.Fatalf("seed sqlite: %v %s", seedErr, seedOut)
 	}
 	ss, err := ParseOfficeAceShard(shard)
 	if err != nil || len(ss) != 1 {
@@ -483,8 +483,8 @@ func TestOfficeAceMetadataBesideEachRoot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if out, err := exec.CommandContext(t.Context(), "sqlite3", legacyDB, string(sql)).CombinedOutput(); err != nil {
-		t.Fatalf("seed legacy sqlite: %v %s", err, out)
+	if seedOut, seedErr := exec.CommandContext(t.Context(), "sqlite3", legacyDB, string(sql)).CombinedOutput(); seedErr != nil {
+		t.Fatalf("seed legacy sqlite: %v %s", seedErr, seedOut)
 	}
 	ss, err := ParseOfficeAceShard(shard)
 	if err != nil || len(ss) != 1 {
