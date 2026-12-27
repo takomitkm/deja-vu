@@ -16,8 +16,7 @@ import (
 // search the resulting conversation.
 func TestOfficeAceDiscoveryAndIndexIntegration(t *testing.T) {
 	root := t.TempDir()
-	t.Setenv("HOME", root)
-	t.Setenv("USERPROFILE", root)
+	setHome(t, root)
 	data := filepath.Join(root, "officeace-data")
 	t.Setenv("DEJA_OFFICEACE_ROOT", data)
 	t.Setenv("OFFICE_CLAW_DATA_DIR", "")
