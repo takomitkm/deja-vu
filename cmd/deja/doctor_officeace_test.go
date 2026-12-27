@@ -44,8 +44,8 @@ func TestDoctorAndHandoffKnowOfficeAce(t *testing.T) {
 }
 
 // officeaceSyntheticShard writes one anonymous two-event turn into
-// <data>/conversation-events/<thread>/1-2.json and returns the shard path.
-func officeaceSyntheticShard(t *testing.T, data string) string {
+// <data>/conversation-events/<thread>/1-2.json.
+func officeaceSyntheticShard(t *testing.T, data string) {
 	t.Helper()
 	dir := filepath.Join(data, "conversation-events", "synthetic-thread-hash")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -65,7 +65,6 @@ func officeaceSyntheticShard(t *testing.T, data string) string {
 	if err := os.WriteFile(shard, raw, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	return shard
 }
 
 // assertOfficeAceStoreSeen drives the doctor JSON check, the doctor text row
