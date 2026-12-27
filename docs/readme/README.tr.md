@@ -52,7 +52,7 @@ $ deja blame internal/auth/jwt.go:42   # bir satırı hangi ajan oturumunun yazd
 
 Kodlama ajanları oturum kayıtlarını zaten yerel JSONL ve SQLite depolarında saklar (`~/.claude`, `~/.codex`, Cursor `state.vscdb`, OpenCode, Gemini CLI, Hermes ve diğer tüm desteklenen araçlar). `deja` bu kayıtları yerinde tarayarak `~/.cache/deja` altında yalnızca eklemeli bir ters dizine yazar ve terminal TUI, CLI, MCP sunucusu ile yaşam döngüsü hook'ları üzerinden sunar.
 
-- **İlk günden geriye dönük çalışır.** Arka plan yakalama servisi veya API anahtarı olmadan tüm [55 aracın](#supported-harnesses) mevcut kayıtlarında anında arama yapın.
+- **İlk günden geriye dönük çalışır.** Arka plan yakalama servisi veya API anahtarı olmadan tüm [56 aracın](#supported-harnesses) mevcut kayıtlarında anında arama yapın.
 - **`/compact` ve bağlam sıfırlamalarını atlatır.** Sıkıştırma başlamadan önce aktif işi, alınan kararları, değiştirilen dosyaları ve doğrulama komutlarını çıkarır; sonraki turda sınırlı bir kurtarma paketi enjekte eder ([ayrıntılar](../compaction.md)).
 - **Araçlar arası devir (`deja handoff`).** Hedefi, kalıcı kısıtları, dokunulan dosyaları, geçen kontrolleri ve açık işleri bir araçtan diğerine aktarır.
 - **Makineler arası şifreli SSH eşitleme (`deja sync ssh`).** Şifreli oturum farklarını, sabitlenmiş bellekleri ve silme kayıtlarını yerel makine ile uzak devbox arasında SSH üzerinden eşitler.
@@ -286,7 +286,7 @@ Claude Code &middot; Codex CLI &middot; Cursor &middot; opencode &middot; Gemini
 | MiMo-Code | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | sqlite3 |
 | Muse Code | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | none |
 | TeleAgent | ⚠ | ⚠ | ⚠ | ⚠ | ✕ | yapıştır | sqlite3 |
-| OfficeAce | ⚠ | ⚠ | ⚠ | ⚠ | ✕ | yapıştır | — |
+| OfficeAce | ✕ | ✕ | ✕ | ✕ | ✕ | yapıştır | — |
 | Omnigent | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | sqlite3 |
 | omp (Oh My Pi) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | — |
 | OpenClaw | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | sqlite3 (2026.8+ store); zstd for .zst archives and compressed events (2026.9.9+) |
@@ -404,7 +404,7 @@ go run ./scripts/bench read       # SQLite okuyucu ölçekleme testi
 
 | Model | Kurulum öncesi geçmiş | Yakalama adımı | Çalışma zamanı bağımlılığı | Dosya kurtarma |
 | --- | --- | --- | --- | --- |
-| **deja-vu** (kayıt dizini) | 55 araçtaki tüm kayıtlar | Yok | Tek Go ikilisi | `deja restore <path>` |
+| **deja-vu** (kayıt dizini) | 56 araçtaki tüm kayıtlar | Yok | Tek Go ikilisi | `deja restore <path>` |
 | İleri kayıt MCP sunucuları | Boş başlar | Açık yazma / gözlemci hook'ları | Arka plan işçisi / LLM çağrıları | Hayır |
 | Ham kayıt grep'i | Tam metin kayıtlar | Yok | Elle arama, yüksek gürültü | Hayır |
 
@@ -451,4 +451,4 @@ Hata bildirimlerini [GitHub Issues](https://github.com/vshulcz/deja-vu/issues) �
 
 MIT © [Vladislav Shulcz](https://github.com/vshulcz)
 
-<!-- source-sha256: 630348a86fdfafea -->
+<!-- source-sha256: 03b7cf1d206ce4ac -->

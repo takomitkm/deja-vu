@@ -5,7 +5,7 @@
   </picture>
 </p>
 
-<p align="center"><b>Instant local memory for Claude Code, Codex, Cursor, OpenCode, Gemini CLI (+50 more) — reads the session logs already on your disk.</b><br>
+<p align="center"><b>Instant local memory for Claude Code, Codex, Cursor, OpenCode, Gemini CLI (+51 more) — reads the session logs already on your disk.</b><br>
 Cross-agent handoff &middot; encrypted SSH sync across machines &middot; <b>0</b> LLM calls, <b>$0</b> API cost &middot; local inverted index &middot; one Go binary.</p>
 
 <!-- lang-switcher:start -->
@@ -277,7 +277,7 @@ Claude Code &middot; Codex CLI &middot; Cursor &middot; opencode &middot; Gemini
 | MiMo-Code | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | sqlite3 |
 | Muse Code | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | none |
 | TeleAgent | ⚠ | ⚠ | ⚠ | ⚠ | ✕ | paste | sqlite3 |
-| OfficeAce | ⚠ | ⚠ | ⚠ | ⚠ | ✕ | paste | — |
+| OfficeAce | ✕ | ✕ | ✕ | ✕ | ✕ | paste | — |
 | Omnigent | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | sqlite3 |
 | omp (Oh My Pi) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | — |
 | OpenClaw | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | sqlite3 (2026.8+ store); zstd for .zst archives and compressed events (2026.9.9+) |

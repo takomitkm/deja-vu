@@ -157,7 +157,7 @@
 - [智能体记得之前的对话吗](https://vshulcz.github.io/deja-vu/zh/guide/does-my-agent-remember.html)：各个工具跨会话留下了什么
 - [为什么会忘事](https://vshulcz.github.io/deja-vu/zh/guide/forgetting.html)：会话结束时消失的是什么，磁盘上留下的是什么
 - [上下文丢了，怎么找回来](https://vshulcz.github.io/deja-vu/zh/guide/lost-context.html)：崩溃、清空或重启之后，会话记录还在，怎么把工作找回来
-- [历史文件在哪里](https://vshulcz.github.io/deja-vu/zh/guide/where-sessions-are-stored.html)：五十五个智能体各自把会话写在磁盘的哪里，用什么格式
+- [历史文件在哪里](https://vshulcz.github.io/deja-vu/zh/guide/where-sessions-are-stored.html)：五十六个智能体各自把会话写在磁盘的哪里，用什么格式
 - [Codex 的会话历史](https://vshulcz.github.io/deja-vu/zh/guide/codex-history.html)：Codex 把会话放在哪里、一周之后 grep 漏掉的 .jsonl.zst、jq 和 sqlite3 的读法，以及搜索和同步
 - [删除 Codex 的会话](https://vshulcz.github.io/deja-vu/zh/guide/delete-codex-sessions.html)：删一次 rollout、删一天或删掉整个 ~/.codex/sessions，以及为什么 history.jsonl 里的提示词不受影响
 - [删除 Cursor 的聊天记录](https://vshulcz.github.io/deja-vu/zh/guide/delete-cursor-chat-history.html)：聊天是 state.vscdb 里的行，删掉整个文件会重置的不只是聊天，命令行转录另存一处

@@ -3438,22 +3438,22 @@
       },
       "gaps": {
         "mcp": {
-          "state": "blocked",
+          "state": "impossible",
           "why": "OfficeAce Desktop has no MCP client to register deja's server with; its conversations are still indexed and searchable from every other agent deja serves",
           "source": "OfficeAce 1.13.0 (Electron 45.1.0) install inspection"
         },
         "auto": {
-          "state": "blocked",
+          "state": "impossible",
           "why": "the desktop app exposes no hook surface, so recall cannot be wired into its turns; sessions still answer through the MCP server and the index",
           "source": "OfficeAce 1.13.0 (Electron 45.1.0) install inspection"
         },
         "skill": {
-          "state": "blocked",
+          "state": "impossible",
           "why": "the desktop app has no agent-loadable skill catalogue a third party can install into; deja reads its event shards",
           "source": "OfficeAce 1.13.0 (Electron 45.1.0) install inspection"
         },
         "command": {
-          "state": "blocked",
+          "state": "impossible",
           "why": "the desktop app has no user-definable slash commands to register /deja with",
           "source": "OfficeAce 1.13.0 (Electron 45.1.0) install inspection"
         },
@@ -3468,7 +3468,7 @@
         "prompt": {"status": "no", "proof": "blocked", "note": "there is no UserPromptSubmit hook to serve recall on; the app exposes no hook runner"},
         "pre_tool": {"status": "no", "proof": "blocked", "note": "no PreToolUse hook exists, so a file or command decision cannot reach the model before it acts"},
         "failure": {"status": "no", "proof": "blocked", "note": "no PostToolUse hook exists, so a failed command cannot be answered from past runs"},
-        "compaction_reset": {"status": "no", "proof": "blocked", "note": "the app has no compaction hook to observe"},
+        "compaction_reset": {"status": "no", "proof": "blocked", "note": "OfficeAce 1.13.0 exposes no compaction hook, so there is no event in the app for a hook to observe"},
         "compaction_capture": {"status": "no", "proof": "blocked", "note": "no hook surface to capture a compaction event from"},
         "compaction_packet": {"status": "no", "proof": "blocked", "note": "no hook surface to deliver a compaction packet through"},
         "mcp": {"status": "no", "proof": "blocked", "note": "the app has no MCP client to register deja's server with; its history is searchable from every other agent"},
