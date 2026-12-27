@@ -58,8 +58,8 @@ func TestQwenWorkIndexesCanonicalSQLiteStore(t *testing.T) {
 	}
 	cmd := exec.CommandContext(t.Context(), "sqlite3", db)
 	cmd.Stdin = strings.NewReader(string(schema))
-	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("build qwenwork store: %v: %s", err, out)
+	if out, cmdErr := cmd.CombinedOutput(); cmdErr != nil {
+		t.Fatalf("build qwenwork store: %v: %s", cmdErr, out)
 	}
 	dir := filepath.Join(tmp, "idx")
 	if err := Ensure(dir, "", true, nil); err != nil {
@@ -213,7 +213,7 @@ insert into messages values ('mt2','msg-mt2','chat-twin','sub-twin',2,'assistant
 	if m.Path != db {
 		t.Fatalf("owner path = %q, want agents.db %q", m.Path, db)
 	}
-	if m.Copies == nil || len(m.Copies) == 0 || m.Copies[0] != jsonl {
+	if len(m.Copies) == 0 || m.Copies[0] != jsonl {
 		t.Fatalf("twin copy not recorded: copies=%v jsonl=%s", m.Copies, jsonl)
 	}
 	s, ok, err := FindByIdentity(dir, "qwenwork", "runtime-twin")

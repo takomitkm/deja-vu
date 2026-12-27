@@ -63,8 +63,9 @@ func QwenWorkDefaultRoot() string { return filepath.Join(Home(), ".qwenworkcn") 
 // SQLite instead; these directories still hold sessions from earlier builds
 // and imports.
 func QwenWorkProjectsDirs() []string {
-	var out []string
-	for _, root := range QwenWorkRoots() {
+	roots := QwenWorkRoots()
+	out := make([]string, 0, len(roots))
+	for _, root := range roots {
 		out = append(out, filepath.Join(root, "projects"))
 	}
 	return out
@@ -72,8 +73,9 @@ func QwenWorkProjectsDirs() []string {
 
 // QwenWorkSessionFiles lists every JSONL transcript under the projects roots.
 func QwenWorkSessionFiles() []string {
+	dirs := QwenWorkProjectsDirs()
 	var out []string
-	for _, dir := range QwenWorkProjectsDirs() {
+	for _, dir := range dirs {
 		out = append(out, walkFiles(dir, func(p string) bool {
 			return ingestio.HasExt(p, ".jsonl")
 		})...)
