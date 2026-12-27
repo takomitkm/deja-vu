@@ -247,8 +247,8 @@ func TestJoyClawToolCallResultPairingAndOrphanResult(t *testing.T) {
 	if len(ss) != 1 {
 		t.Fatalf("got %d sessions, want 1", len(ss))
 	}
-	var texts []string
-	var roles []string
+	texts := make([]string, 0, len(ss[0].Messages))
+	roles := make([]string, 0, len(ss[0].Messages))
 	for _, m := range ss[0].Messages {
 		roles = append(roles, m.Role)
 		texts = append(texts, m.Text)
@@ -329,7 +329,7 @@ func TestJoyClawSyntheticSourceVsTranslatedFields(t *testing.T) {
 	if s.Harness != "joyclaw" || s.ID != "synthetic-fields" || s.Project != "workspace/fields" {
 		t.Errorf("identity = %+v", s)
 	}
-	var all []string
+	all := make([]string, 0, len(s.Messages))
 	for _, m := range s.Messages {
 		all = append(all, m.Text)
 	}

@@ -1110,7 +1110,7 @@ func compactionPlanOmp(id string, safeID bool) compactionSearchPlan {
 	return p
 }
 
-func compactionPlanJoyClaw(id string, safeID bool) compactionSearchPlan {
+func compactionPlanJoyClaw(_ string, safeID bool) compactionSearchPlan {
 	var p compactionSearchPlan
 	root := JoyClawRoot()
 	if safeID {

@@ -847,7 +847,7 @@ func harnessTable() []Harness { //nolint:funlen // one entry per supported harne
 			Name: "joyclaw", Load: LoadJoyClaw, Files: JoyClawSessionFiles,
 			Kinds: []FileKind{{
 				Name:      "joyclaw",
-				Match:     func(p string) bool { return JoyClawUnderRoot(p) },
+				Match:     JoyClawUnderRoot,
 				Parse:     fullParse(ParseJoyClawFile),
 				ParseFrom: offsetParse(ParseJoyClawFileFromOffset),
 				Resumes:   piResumes,
