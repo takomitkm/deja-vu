@@ -62,6 +62,65 @@ const (
 // without touching the real registry; off Windows it answers "".
 var officeAceInstallDir = readOfficeAceInstallDirRegistry
 
+// SetOfficeAceInstallDirForTest replaces the portable-install lookup and
+// returns a function restoring the previous answer. Exported for the callees
+// outside this package (doctor, bench) whose rows and detection route through
+// the same discovery: the registry has no fake under a unit test.
+func SetOfficeAceInstallDirForTest(fn func() string) func() {
+	prev := officeAceInstallDir
+	officeAceInstallDir = fn
+	return func() { officeAceInstallDir = prev }
+}
+
+// officeAceLookupEnv reads name from the process environment with a
+// case-insensitive fallback, the way Windows resolves variable names: the
+// registry value may spell %LocalAppData% while a POSIX test can only set
+// LocalAppData.
+func officeAceLookupEnv(name string) (string, bool) {
+	if v, ok := os.LookupEnv(name); ok {
+		return v, true
+	}
+	for _, entry := range os.Environ() {
+		if k, v, ok := strings.Cut(entry, "="); ok && strings.EqualFold(k, name) {
+			return v, true
+		}
+	}
+	return "", false
+}
+
+// officeAceExpandPercent resolves %VAR% references in a REG_EXPAND_SZ value in
+// one left-to-right pass, like the zcode installer's expandPercentEnv
+// (cmd/deja/install_zcode.go:600). A known variable's value is copied as-is
+// and never rescanned, so a self-referential value (%A% holding "%A%") or two
+// values naming each other cannot loop. An unknown name, an empty name (`%%`)
+// and an unclosed marker stay verbatim: a path naming a variable the reader
+// does not have keeps that name for the caller's store check to reject rather
+// than silently shrinking to a wrong directory.
+func officeAceExpandPercent(s string) string {
+	var b strings.Builder
+	for i := 0; i < len(s); {
+		if s[i] != '%' {
+			b.WriteByte(s[i])
+			i++
+			continue
+		}
+		end := strings.IndexByte(s[i+1:], '%')
+		if end <= 0 {
+			b.WriteByte('%')
+			i++
+			continue
+		}
+		if val, ok := officeAceLookupEnv(s[i+1 : i+1+end]); ok {
+			b.WriteString(val)
+			i += end + 2
+			continue
+		}
+		b.WriteByte('%')
+		i++
+	}
+	return b.String()
+}
+
 // officeAceInstallDataDir turns a recorded install root into the data
 // directory to probe: blank, quoted or unusable values and installs with no
 // <install>/data/conversation-events beside them yield "" so the candidate is
@@ -131,14 +190,16 @@ func OfficeAceEventRoots() []string {
 	return out
 }
 
-// OfficeAceEventFiles lists every event shard under all known roots.
+// OfficeAceEventFiles lists every event shard under all known roots. Only
+// <root>/<thread>/<lo>-<hi>.json is a shard: the root's own files and a
+// deeper scratch tree name no thread, and every caller below folds a shard
+// into its whole parent directory, so a loose match reads the wrong store.
 func OfficeAceEventFiles() []string {
 	roots := OfficeAceEventRoots()
 	out := make([]string, 0, len(roots))
 	for _, root := range roots {
 		out = append(out, walkFiles(root, func(p string) bool {
-			dir := filepath.Dir(p)
-			return filepath.Base(dir) != officeAceEventsDir && isOfficeAceShard(filepath.Base(p))
+			return isOfficeAceShard(filepath.Base(p)) && officeAceThreadDirUnder(root, p) != ""
 		})...)
 	}
 	return out
@@ -166,16 +227,34 @@ func isOfficeAceShard(base string) bool {
 	return ok
 }
 
+// officeAceThreadDirUnder returns the thread directory holding p, when p sits
+// exactly one level under a conversation-events root: the on-disk shape is
+// <root>/<thread>/<lo>-<hi>.json, the depth-2 walk compactionPlanOfficeAce
+// mirrors. A file directly in the root names no thread, and a deeper scratch
+// tree names the wrong one — every reader folds a shard into its whole parent
+// directory, so both would parse the wrong store.
+func officeAceThreadDirUnder(root, p string) string {
+	rel, err := filepath.Rel(filepath.Clean(root), filepath.Clean(p))
+	if err != nil || rel == "." || rel == ".." ||
+		strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return ""
+	}
+	parts := strings.Split(rel, string(filepath.Separator))
+	if len(parts) != 2 || parts[0] == "" || parts[0] == "." {
+		return ""
+	}
+	return filepath.Join(filepath.Clean(root), parts[0])
+}
+
 // IsOfficeAceEventFile reports whether p is an OfficeAce event shard under a
 // discovered conversation-events root.
 func IsOfficeAceEventFile(p string) bool {
 	if p == "" || !isOfficeAceShard(filepath.Base(p)) {
 		return false
 	}
-	parent := filepath.Base(filepath.Dir(filepath.Dir(p)))
 	clean := filepath.Clean(p)
 	for _, root := range OfficeAceEventRoots() {
-		if parent == officeAceEventsDir && ingestio.UnderRoot(clean, root) {
+		if officeAceThreadDirUnder(root, clean) != "" {
 			return true
 		}
 	}
@@ -184,6 +263,26 @@ func IsOfficeAceEventFile(p string) bool {
 
 // OfficeAceDB returns the metadata database beside the primary event store.
 func OfficeAceDB() string { return filepath.Join(OfficeAceDataDir(), officeAceDBFile) }
+
+// OfficeAceStoreDirs lists the data directory beside every discovered
+// conversation-events root, primary first. Doctor and bench probe these
+// rather than OfficeAceDataDir alone: a store that exists only in the legacy
+// ~/.office-claw/data tree or a portable install's <install>/data keeps its
+// history in a directory the primary default does not name.
+func OfficeAceStoreDirs() []string {
+	roots := OfficeAceEventRoots()
+	out := make([]string, 0, len(roots))
+	seen := make(map[string]bool, len(roots))
+	for _, root := range roots {
+		dir := filepath.Clean(filepath.Dir(root))
+		if seen[dir] {
+			continue
+		}
+		seen[dir] = true
+		out = append(out, dir)
+	}
+	return out
+}
 
 // OfficeAceDBs lists the storage.sqlite beside every discovered
 // conversation-events root, mirroring OfficeAceEventRoots.
@@ -292,11 +391,25 @@ type officeAceToolCall struct {
 type officeAceToolResult struct {
 	id, content string
 	time        time.Time
+	failed      bool
 }
 
-// LoadOfficeAce is the cold load for the registry.
+// LoadOfficeAce is the cold load for the registry. ParseOfficeAceShard folds
+// every shard beside the one it is handed into one session, so a thread with
+// two shards is one store read twice if each shard is handed over separately:
+// the load parses one path per thread directory. The full shard list stays
+// what discovery and the incremental ingest report, since any shard changing
+// re-reads its directory.
 func LoadOfficeAce() []model.Session {
-	return parseFiles(OfficeAceEventFiles(), ParseOfficeAceShard)
+	files := append([]string(nil), OfficeAceEventFiles()...)
+	slices.Sort(files)
+	one := make([]string, 0, len(files))
+	for _, f := range files {
+		if dir := filepath.Dir(f); len(one) == 0 || filepath.Dir(one[len(one)-1]) != dir {
+			one = append(one, f)
+		}
+	}
+	return parseFiles(one, ParseOfficeAceShard)
 }
 
 // ParseOfficeAceShard parses the whole session directory a shard belongs to.
@@ -454,21 +567,32 @@ func officeAceBuildSession(dir string, events []officeAceEnvelope, meta officeAc
 		}
 		return t
 	}
-	seenSeq := map[string]bool{}
+	seenSeq := map[int64]bool{}
+	seenEventID := map[string]bool{}
 	for _, ev := range events {
+		// Overlapping shards repeat events. seq and eventId each identify an
+		// event on their own: either non-empty value already seen is a repeat,
+		// and an event with seq 0 (never assigned one) is still deduped by a
+		// non-empty eventId, so a shard that repeats without a sequence number
+		// does not double its text.
+		if ev.Seq > 0 && seenSeq[ev.Seq] {
+			continue
+		}
+		if ev.EventID != "" && seenEventID[ev.EventID] {
+			continue
+		}
 		if ev.Seq > 0 {
-			key := strconv.FormatInt(ev.Seq, 10) + "|" + ev.EventID
-			if seenSeq[key] {
-				continue
-			}
-			seenSeq[key] = true
+			seenSeq[ev.Seq] = true
+		}
+		if ev.EventID != "" {
+			seenEventID[ev.EventID] = true
 		}
 		if ev.Payload == nil {
 			ev.Payload = json.RawMessage("{}")
 		}
 		ts := officeAceMillis(ev.Timestamp)
 		t := getTurn(ev.TurnID)
-		if !ts.IsZero() {
+		if ts.After(t.lastTime) {
 			t.lastTime = ts
 		}
 		if ev.Kind == "turn.started" {
@@ -508,7 +632,13 @@ func officeAceBuildSession(dir string, events []officeAceEnvelope, meta officeAc
 			}
 		case "tool_result":
 			if p.ToolCallID != "" {
-				t.results[p.ToolCallID] = officeAceToolResult{id: p.ToolCallID, content: p.Content, time: ts}
+				// The app marks a failed call in payload.status (error, failed,
+				// cancelled, refused, denied) — the same vocabulary failedCall
+				// reads for the other readers.
+				t.results[p.ToolCallID] = officeAceToolResult{
+					id: p.ToolCallID, content: p.Content, time: ts,
+					failed: failedCall(p.Status),
+				}
 			}
 		case "system_info":
 			var inner officeAceInner
@@ -560,7 +690,7 @@ func officeAceBuildSession(dir string, events []officeAceEnvelope, meta officeAc
 			if !ok {
 				continue
 			}
-			s.AddToolCall(call.name, false)
+			s.AddToolCall(call.name, res.failed)
 			if res.content != "" {
 				rt := res.time
 				if rt.IsZero() {

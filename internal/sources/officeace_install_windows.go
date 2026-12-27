@@ -3,8 +3,6 @@
 package sources
 
 import (
-	"os"
-	"strings"
 	"syscall"
 	"unicode/utf16"
 )
@@ -89,22 +87,4 @@ func officeAceU16(b []byte) []uint16 {
 		u[i] = uint16(b[2*i]) | uint16(b[2*i+1])<<8
 	}
 	return u
-}
-
-// officeAceExpandPercent resolves %VAR% references in a REG_EXPAND_SZ value.
-// An unpaired % leaves the text as-is; an unknown variable expands to empty,
-// matching what the registry API hands a caller that expands the value.
-func officeAceExpandPercent(s string) string {
-	for {
-		start := strings.IndexByte(s, '%')
-		if start < 0 {
-			return s
-		}
-		end := strings.IndexByte(s[start+1:], '%')
-		if end < 0 {
-			return s
-		}
-		name := s[start+1 : start+1+end]
-		s = s[:start] + os.Getenv(name) + s[start+1+end+1:]
-	}
 }

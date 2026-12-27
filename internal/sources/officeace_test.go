@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -172,12 +173,69 @@ func TestOfficeAceParsesShardsInSeqOrder(t *testing.T) {
 		t.Errorf("discovered shards = %d, want 3", got)
 	}
 	loaded := LoadOfficeAce()
+	// The cold load parses each thread directory once: three shards of one
+	// thread are three discoveries of the same session, not three sessions.
+	if len(loaded) != 1 {
+		t.Errorf("LoadOfficeAce = %d sessions, want 1 for a three-shard thread", len(loaded))
+	}
 	byID := map[string]bool{}
 	for _, s := range loaded {
 		byID[s.ID] = true
 	}
 	if len(byID) != 1 || !byID["synthetic-thread-hash"] {
 		t.Errorf("LoadOfficeAce returned %d distinct sessions: %v, want one", len(byID), byID)
+	}
+}
+
+// Two shards of one thread load as exactly one session holding the whole
+// conversation; a second thread directory stays a session of its own.
+func TestOfficeAceLoadDedupesTwoShardThread(t *testing.T) {
+	home := officeaceTestEnv(t)
+	data := filepath.Join(home, "officeace-data")
+	t.Setenv("DEJA_OFFICEACE_ROOT", data)
+	dir := filepath.Join(data, officeAceEventsDir, "synthetic-two-shard")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, officeAceThreadFile),
+		[]byte(`{"threadId":"thread_officeace_two_shard"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	officeaceWriteShard(t, dir, "1-2.json",
+		officeaceEvent(1, 1790000001000, "turn-1", "turn.started", map[string]any{"content": "two shard question"}),
+		officeaceEvent(2, 1790000002000, "turn-1", "agent.message", map[string]any{"type": "text", "origin": "stream", "content": "first "}),
+	)
+	officeaceWriteShard(t, dir, "3-4.json",
+		officeaceEvent(3, 1790000003000, "turn-1", "agent.message", map[string]any{"type": "text", "origin": "stream", "content": "second half"}),
+		officeaceEvent(4, 1790000004000, "turn-1", "turn.finished", map[string]any{"status": "completed"}),
+	)
+	other := filepath.Join(data, officeAceEventsDir, "synthetic-other")
+	if err := os.MkdirAll(other, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	officeaceWriteShard(t, other, "1-1.json",
+		officeaceEvent(1, 1790000001000, "turn-1", "agent.message", map[string]any{"type": "text", "origin": "stream", "content": "the other thread"}),
+	)
+	if got := len(OfficeAceEventFiles()); got != 3 {
+		t.Fatalf("discovered shards = %d, want 3", got)
+	}
+	loaded := LoadOfficeAce()
+	if len(loaded) != 2 {
+		t.Fatalf("LoadOfficeAce = %d sessions, want 2 (one per thread directory)", len(loaded))
+	}
+	byID := map[string]model.Session{}
+	for _, s := range loaded {
+		byID[s.ID] = s
+	}
+	if len(byID) != 2 {
+		t.Fatalf("session ids = %d distinct, want two", len(byID))
+	}
+	two := byID["synthetic-two-shard"]
+	if got := strings.Join(officeaceMessages(two)[model.RoleAssistant], "|"); got != "first second half" {
+		t.Errorf("two-shard assistant = %q, want the whole conversation once", got)
+	}
+	if got := len(two.Messages); got != 2 {
+		t.Errorf("two-shard messages = %d, want user + assistant", got)
 	}
 }
 
@@ -586,5 +644,216 @@ func TestOfficeAcePortableInstallDiscovery(t *testing.T) {
 	wantOverride := filepath.Join(override, officeAceEventsDir)
 	if roots := OfficeAceEventRoots(); len(roots) != 1 || roots[0] != wantOverride {
 		t.Errorf("roots with env override = %v, want [%s]", roots, wantOverride)
+	}
+}
+
+// Only <root>/<thread>/<lo>-<hi>.json is an event shard. A shard-named file
+// directly under the events root, or one nested deeper under a thread
+// directory, is neither discovered nor claimed by the registrys
+
+// Only <root>/<thread>/<lo>-<hi>.json is an event shard. A shard-named file
+// directly under the events root, or one nested deeper under a thread
+// directory, is neither discovered nor claimed by the registry's Match
+// predicate: every reader folds a shard into its parent directory, so a loose
+// match hands the wrong directory to the parser.
+func TestOfficeAceEventFilesStrictThreadShape(t *testing.T) {
+	home := officeaceTestEnv(t)
+	data := filepath.Join(home, "officeace-data")
+	t.Setenv("DEJA_OFFICEACE_ROOT", data)
+	root := filepath.Join(data, officeAceEventsDir)
+	threadDir := filepath.Join(root, "synthetic-thread")
+	nested := filepath.Join(threadDir, "nested")
+	deeper := filepath.Join(root, "a", "b")
+	for _, dir := range []string{threadDir, nested, deeper} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	good := officeaceWriteShard(t, threadDir, "1-2.json",
+		officeaceEvent(1, 1790000001000, "turn-1", "turn.started", map[string]any{"content": "strict shape"}),
+	)
+	rootShard := officeaceWriteShard(t, root, "1-2.json")
+	nestedShard := officeaceWriteShard(t, nested, "3-4.json")
+	deeperShard := officeaceWriteShard(t, deeper, "5-6.json")
+	if err := os.WriteFile(filepath.Join(threadDir, "notes.json"), []byte(`[]`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(threadDir, officeAceThreadFile), []byte(`{"threadId":"thread_strict"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	files := OfficeAceEventFiles()
+	if len(files) != 1 || files[0] != good {
+		t.Fatalf("OfficeAceEventFiles = %v, want only %s", files, good)
+	}
+	if !IsOfficeAceEventFile(good) {
+		t.Error("IsOfficeAceEventFile rejected a shard at <root>/<thread>/<lo>-<hi>.json")
+	}
+	for _, p := range []string{
+		rootShard,
+		nestedShard,
+		deeperShard,
+		filepath.Join(threadDir, "notes.json"),
+		filepath.Join(threadDir, officeAceThreadFile),
+	} {
+		if IsOfficeAceEventFile(p) {
+			t.Errorf("IsOfficeAceEventFile accepted %s, want false", p)
+		}
+	}
+}
+
+// A failed tool_result marks the paired call as failed (status error/failed/
+// cancelled/refused/denied), and a result with no tool_use produces neither
+// output nor an error count.
+func TestOfficeAceFailedToolResultAndOrphanResult(t *testing.T) {
+	home := officeaceTestEnv(t)
+	data := filepath.Join(home, "officeace-data")
+	t.Setenv("DEJA_OFFICEACE_ROOT", data)
+	dir := filepath.Join(data, officeAceEventsDir, "synthetic-failed-tool")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	shard := officeaceWriteShard(t, dir, "1-8.json",
+		officeaceEvent(1, 1790000001000, "turn-1", "turn.started", map[string]any{"content": "run the check"}),
+		officeaceEvent(2, 1790000002000, "turn-1", "agent.message", map[string]any{"type": "tool_use", "toolCallId": "call-fail", "toolName": "bash"}),
+		officeaceEvent(3, 1790000003000, "turn-1", "agent.message", map[string]any{"type": "tool_result", "toolCallId": "call-fail", "content": "exit status 1", "status": "error"}),
+		officeaceEvent(4, 1790000004000, "turn-1", "agent.message", map[string]any{"type": "tool_use", "toolCallId": "call-ok", "toolName": "grep"}),
+		officeaceEvent(5, 1790000005000, "turn-1", "agent.message", map[string]any{"type": "tool_result", "toolCallId": "call-ok", "content": "match", "status": "completed"}),
+		officeaceEvent(6, 1790000006000, "turn-1", "agent.message", map[string]any{"type": "tool_use", "toolCallId": "call-orphan", "toolName": "read"}),
+		officeaceEvent(7, 1790000007000, "turn-1", "agent.message", map[string]any{"type": "tool_result", "toolCallId": "call-orphan-result", "content": "no call beside this", "status": "failed"}),
+	)
+	ss, err := ParseOfficeAceShard(shard)
+	if err != nil || len(ss) != 1 {
+		t.Fatalf("parse = %v, %d sessions", err, len(ss))
+	}
+	s := ss[0]
+	if s.ToolCalls["bash"] != 1 || s.ToolCalls["grep"] != 1 {
+		t.Errorf("tool calls = %v, want bash=1 grep=1", s.ToolCalls)
+	}
+	if len(s.ToolCalls) != 2 {
+		t.Errorf("tool calls = %v, want the orphan result counted nowhere", s.ToolCalls)
+	}
+	if s.ToolErrors != 1 {
+		t.Errorf("ToolErrors = %d, want 1 (the status=error result only)", s.ToolErrors)
+	}
+	msg := officeaceMessages(s)
+	if want := []string{"exit status 1", "match"}; !reflect.DeepEqual(msg[model.RoleToolOutput], want) {
+		t.Errorf("tool output = %v, want %v", msg[model.RoleToolOutput], want)
+	}
+}
+
+// lastTime is the newest event timestamp in the turn, not the timestamp of
+// whichever event happens to come last in seq order: a shard written with an
+// older tail timestamp must not pull the assistant message time back.
+func TestOfficeAceLastTimeIsMaxTimestamp(t *testing.T) {
+	home := officeaceTestEnv(t)
+	data := filepath.Join(home, "officeace-data")
+	t.Setenv("DEJA_OFFICEACE_ROOT", data)
+	dir := filepath.Join(data, officeAceEventsDir, "synthetic-ooo-ts")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	shard := officeaceWriteShard(t, dir, "1-3.json",
+		officeaceEvent(1, 1790000003000, "turn-1", "turn.started", map[string]any{"content": "out of order clock"}),
+		officeaceEvent(2, 1790000005000, "turn-1", "agent.message", map[string]any{"type": "text", "origin": "stream", "content": "answer"}),
+		officeaceEvent(3, 1790000002000, "turn-1", "turn.finished", map[string]any{"status": "completed"}),
+	)
+	ss, err := ParseOfficeAceShard(shard)
+	if err != nil || len(ss) != 1 {
+		t.Fatalf("parse = %v, %d sessions", err, len(ss))
+	}
+	want := time.UnixMilli(1790000005000)
+	var assistant model.Message
+	for _, m := range ss[0].Messages {
+		if m.Role == model.RoleAssistant {
+			assistant = m
+		}
+	}
+	if !assistant.Time.Equal(want) {
+		t.Errorf("assistant message time = %v, want the max timestamp %v", assistant.Time, want)
+	}
+	if ss[0].Updated.Before(want) {
+		t.Errorf("session Updated = %v, want at least %v", ss[0].Updated, want)
+	}
+}
+
+// Dedup is by seq and by eventId independently: either non-empty value seen
+// before skips the event, a seq 0 event is still deduped by its non-empty
+// eventId, and events with neither identity are kept.
+func TestOfficeAceDedupesBySeqOrEventIDIndependently(t *testing.T) {
+	home := officeaceTestEnv(t)
+	data := filepath.Join(home, "officeace-data")
+	t.Setenv("DEJA_OFFICEACE_ROOT", data)
+	dir := filepath.Join(data, officeAceEventsDir, "synthetic-dedup")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	withID := func(ev officeAceEnvelope, id string) officeAceEnvelope {
+		ev.EventID = id
+		return ev
+	}
+	noSeq := func(ev officeAceEnvelope) officeAceEnvelope {
+		ev.Seq = 0
+		return ev
+	}
+	officeaceWriteShard(t, dir, "1-5.json",
+		officeaceEvent(1, 1790000001000, "turn-1", "turn.started", map[string]any{"content": "dedup question"}),
+		// same seq, different eventId in the overlap: still the same event
+		withID(officeaceEvent(2, 1790000002000, "turn-1", "agent.message", map[string]any{"type": "text", "origin": "stream", "content": "A"}), "evt-a"),
+		// same eventId, later seq: still the same event
+		withID(officeaceEvent(3, 1790000003000, "turn-1", "agent.message", map[string]any{"type": "text", "origin": "stream", "content": "B"}), "evt-b"),
+	)
+	officeaceWriteShard(t, dir, "2-6.json",
+		withID(officeaceEvent(2, 1790000002000, "turn-1", "agent.message", map[string]any{"type": "text", "origin": "stream", "content": "A"}), "evt-a-retry"),
+		withID(officeaceEvent(4, 1790000004000, "turn-1", "agent.message", map[string]any{"type": "text", "origin": "stream", "content": "B"}), "evt-b"),
+		// seq 0, no eventId: nothing to dedupe by, so it counts
+		noSeq(withID(officeaceEvent(5, 1790000005000, "turn-1", "agent.message", map[string]any{"type": "text", "origin": "stream", "content": "C"}), "")),
+		// seq 0 repeated with a non-empty eventId: deduped by eventId
+		noSeq(withID(officeaceEvent(6, 1790000006000, "turn-1", "agent.message", map[string]any{"type": "text", "origin": "stream", "content": "D"}), "evt-d")),
+		noSeq(withID(officeaceEvent(6, 1790000006000, "turn-1", "agent.message", map[string]any{"type": "text", "origin": "stream", "content": "D"}), "evt-d")),
+	)
+	ss, err := ParseOfficeAceShard(filepath.Join(dir, "1-5.json"))
+	if err != nil || len(ss) != 1 {
+		t.Fatalf("parse = %v, %d sessions", err, len(ss))
+	}
+	msg := officeaceMessages(ss[0])
+	if want := []string{"CDAB"}; !reflect.DeepEqual(msg[model.RoleAssistant], want) {
+		t.Errorf("assistant = %v, want %v (each event folded once)", msg[model.RoleAssistant], want)
+	}
+}
+
+// officeAceExpandPercent is a single non-recursive pass: unknown variables and
+// unclosed markers stay verbatim, a known variable expands once, and a value
+// naming itself (or two naming each other) terminates instead of looping.
+func TestOfficeAceExpandPercentSinglePass(t *testing.T) {
+	t.Setenv("DEJA_OA_TEST_DIR", `C:\Program Files\OfficeAce`)
+	t.Setenv("DEJA_OA_TEST_SIBLING", "sib")
+	t.Setenv("DEJA_OA_TEST_SELF", "%DEJA_OA_TEST_SELF%")
+	t.Setenv("DEJA_OA_TEST_A", "%DEJA_OA_TEST_B%")
+	t.Setenv("DEJA_OA_TEST_B", "%DEJA_OA_TEST_A%")
+	cases := []struct {
+		in, want string
+	}{
+		{`%DEJA_OA_TEST_DIR%\data`, `C:\Program Files\OfficeAce\data`},
+		{`%DEJA_OA_TEST_DIR%%DEJA_OA_TEST_SIBLING%`, `C:\Program Files\OfficeAcesib`},
+		{`%DEJA_OA_TEST_MISSING_VAR%\data`, `%DEJA_OA_TEST_MISSING_VAR%\data`},
+		{`C:\dir\%DEJA_OA_TEST_DIR`, `C:\dir\%DEJA_OA_TEST_DIR`},
+		{`%%`, `%%`},
+		{`%DEJA_OA_TEST_SELF%`, `%DEJA_OA_TEST_SELF%`},
+		{`%DEJA_OA_TEST_A%`, `%DEJA_OA_TEST_B%`},
+		{`plain`, `plain`},
+	}
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for _, tc := range cases {
+			if got := officeAceExpandPercent(tc.in); got != tc.want {
+				t.Errorf("officeAceExpandPercent(%q) = %q, want %q", tc.in, got, tc.want)
+			}
+		}
+	}()
+	select {
+	case <-done:
+	case <-time.After(10 * time.Second):
+		t.Fatal("officeAceExpandPercent did not terminate (self-referential or cyclic value)")
 	}
 }

@@ -205,7 +205,7 @@ func collectDoctorSources(dir string) []doctorSourceRow {
 			append(sources.CodeBuddyRoots(), sources.CodeBuddyIDE4Roots()...), sources.CodeBuddyAllFiles, sources.LoadCodeBuddyAll},
 		{"codearts", sources.CodeArtsRoot(), []string{sources.CodeArtsRoot()}, sources.CodeArtsFiles, sources.LoadCodeArts},
 		{"doubao", sources.DoubaoRoot(), []string{sources.DoubaoRoot()}, sources.DoubaoFiles, sources.LoadDoubao},
-		{"officeace", sources.OfficeAceDataDir(), []string{sources.OfficeAceDataDir()}, sources.OfficeAceEventFiles, sources.LoadOfficeAce},
+		{"officeace", strings.Join(sources.OfficeAceStoreDirs(), string(os.PathListSeparator)), sources.OfficeAceStoreDirs(), sources.OfficeAceEventFiles, sources.LoadOfficeAce},
 		{"kimi", filepath.Join(sources.KimiRoot(), "sessions"), []string{filepath.Join(sources.KimiRoot(), "sessions")}, sources.KimiSessionFiles, sources.LoadKimi},
 		{"goose", filepath.Join(sources.GooseRoot(), "sessions"), sources.GooseSessionsDirs(), sources.GooseSessionFiles, sources.LoadGoose},
 		{"hermes", sources.HermesProfilesRoot(), []string{sources.HermesProfilesRoot()}, sources.HermesSessionFiles, sources.LoadHermes},
