@@ -4,6 +4,10 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Manual runs are how a fork branch with no open pull request still gets the
+  # formatting gate (golangci-lint enforces the gofmt formatter configured in
+  # .golangci.yml) on its own ref.
+  workflow_dispatch:
 
 permissions:
   contents: read
