@@ -24,6 +24,7 @@ func isolateConformanceEnv(t *testing.T) (tmp string, origHome string) {
 		{"XDG_STATE_HOME", filepath.Join(tmp, "xdg-state")},
 		{"XDG_CACHE_HOME", filepath.Join(tmp, "xdg-cache")},
 		{"DEJA_STORES", ""},
+		{"DEJA_JOYCLAW_ROOT", ""},
 		{"DEJA_EXCLUDE_HARNESSES", ""},
 	} {
 		t.Setenv(kv.k, kv.v)

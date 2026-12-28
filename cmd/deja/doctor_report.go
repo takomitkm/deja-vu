@@ -479,6 +479,7 @@ func doctorStoreChecks() []doctorStoreCheck {
 		{"omp", []string{sources.OmpRoot()}, sources.OmpSessionFiles, sources.ParseOmpFile},
 		{"prime", sources.PrimeRoots(), sources.PrimeSessionFiles, sources.ParsePrimeFile},
 		{"amp", []string{sources.AmpRoot()}, sources.AmpThreadFiles, sources.ParseAmpFile},
+		{"joyclaw", []string{sources.JoyClawRoot()}, sources.JoyClawSessionFiles, sources.ParseJoyClawFile},
 		{"openclaw", []string{sources.OpenClawRoot()}, sources.OpenClawStoreFiles, parseDoctorOpenClaw},
 		{"copilot", []string{sources.CopilotRoot()}, sources.CopilotSessionFiles, sources.ParseCopilotFile},
 		{"copilot-chat", sources.CopilotChatRoots(), sources.CopilotChatSessionFiles, sources.ParseCopilotChatFile},

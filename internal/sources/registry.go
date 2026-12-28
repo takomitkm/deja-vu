@@ -833,12 +833,24 @@ func harnessTable() []Harness { //nolint:funlen // one entry per supported harne
 				Name:     "openclaw-db",
 				dbBacked: true,
 				Match: func(p string) bool {
-					return hasBase(p, "openclaw-agent.sqlite") && ingestio.UnderRoot(p, OpenClawRoot())
+					return hasBase(p, "openclaw-agent.sqlite") && !joyclawOwnsPath(p) && ingestio.UnderRoot(p, OpenClawRoot())
 				},
 				Parse:           dbParse(ParseOpenClawDB, ParseOpenClawDBSince),
 				ParseFrom:       dbParseFrom(ParseOpenClawDB, ParseOpenClawDBSince),
 				ParseDBDelta:    dbParseDelta(ParseOpenClawDBDelta),
 				CaptureDBCursor: CaptureOpenClawDBCursor,
+			}},
+		},
+		{
+			// JoyClaw is an Electron desktop client whose bundled OpenClaw
+			// writes pi-family v3 transcripts under its own state/agents.
+			Name: "joyclaw", Load: LoadJoyClaw, Files: JoyClawSessionFiles,
+			Kinds: []FileKind{{
+				Name:      "joyclaw",
+				Match:     JoyClawUnderRoot,
+				Parse:     fullParse(ParseJoyClawFile),
+				ParseFrom: offsetParse(ParseJoyClawFileFromOffset),
+				Resumes:   piResumes,
 			}},
 		},
 		{

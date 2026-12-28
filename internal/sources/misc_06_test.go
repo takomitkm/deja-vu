@@ -2063,7 +2063,7 @@ func TestFormatRegistryConformance(t *testing.T) {
 		"DEJA_CLINE_ROOT", "DEJA_CLINE_ROOTS", "CLINE_DIR", "CLINE_DATA_DIR",
 		"CLINE_SESSION_DATA_DIR", "CLINE_MCP_SETTINGS_PATH", "DEJA_ROO_ROOTS",
 		"DEJA_COPILOT_CHAT_ROOTS",
-		"DEJA_OPENCLAW_ROOT", "OPENCLAW_STATE_DIR",
+		"DEJA_OPENCLAW_ROOT", "DEJA_JOYCLAW_ROOT", "OPENCLAW_STATE_DIR",
 		"DEJA_INCLUDE_HEADLESS", "DEJA_INCLUDE_SUBAGENTS", "DEJA_OPENCODE_DB", "GEMINI_CLI_HOME",
 		"GROK_HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME",
 		"DEJA_ZED_ROOT", "DEJA_ZED_DB", "FLATPAK_XDG_DATA_HOME",
@@ -2431,6 +2431,8 @@ func parseRegistryFixtureIn(t *testing.T, id, path, work string) []model.Session
 		sessions, err = ParseQwenFile(path)
 	case "gigacode":
 		sessions, err = ParseGigaCodeFile(path)
+	case "joyclaw":
+		sessions, err = ParseJoyClawFile(path)
 	case "pi":
 		sessions, err = ParsePiFile(path)
 	case "omp":

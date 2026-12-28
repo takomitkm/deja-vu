@@ -370,6 +370,8 @@ func (r *doctorStoreRows) laterStores(sqlite bool) {
 
 	piRoot := sources.PiRoot()
 	r.files("pi", piRoot, doctorExists(piRoot), sources.PiSessionFiles())
+	joyclawRoot := sources.JoyClawRoot()
+	r.filesBeside("joyclaw", joyclawRoot, doctorExists(joyclawRoot), sources.JoyClawSessionFiles(), sources.JoyClawSidecarFiles()...)
 	openclawRoot := sources.OpenClawRoot()
 	r.filesBeside("openclaw", openclawRoot, doctorExists(openclawRoot), sources.OpenClawSessionFiles(), sources.OpenClawSidecarFiles()...)
 	for _, db := range sources.OpenClawAgentDBs() {

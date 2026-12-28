@@ -538,6 +538,14 @@ func ingestioConformanceSpecs() map[string]ingestioKindSpec {
 				return filepath.Join(root, "sessions"), "s1.json", "s1.JSON"
 			},
 		},
+		"joyclaw/joyclaw": {
+			setup: func(t *testing.T, tmp string) (string, string, string) {
+				t.Helper()
+				root := filepath.Join(tmp, "joyclaw")
+				t.Setenv("DEJA_JOYCLAW_ROOT", root)
+				return root, filepath.Join("main", "sessions", "s1.jsonl"), filepath.Join("main", "sessions", "s1.JSONL")
+			},
+		},
 		"pi/pi": {
 			setup: func(t *testing.T, tmp string) (string, string, string) {
 				t.Helper()

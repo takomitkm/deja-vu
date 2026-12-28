@@ -181,6 +181,7 @@ func TestInteractiveHooksNeverCallUnboundedHarnessFiles(t *testing.T) {
 		"PrimeSessionFiles":        true,
 		"OmpSessionFiles":          true,
 		"OpenClawStoreFiles":       true,
+		"JoyClawSessionFiles":      true,
 		"OpenClawSessionFiles":     true,
 		"CopilotSessionFiles":      true,
 		"CopilotChatSessionFiles":  true,

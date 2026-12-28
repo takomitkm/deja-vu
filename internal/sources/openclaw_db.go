@@ -37,6 +37,11 @@ func OpenClawAgentDBs() []string {
 			continue
 		}
 		db := filepath.Join(root, e.Name(), "agent", "openclaw-agent.sqlite")
+		if joyclawOwnsPath(db) {
+			// Same OPENCLAW_STATE_DIR override as the transcripts: a store
+			// inside JoyClaw's state directory is JoyClaw's, not OpenClaw's.
+			continue
+		}
 		if fi, err := os.Stat(db); err == nil && !fi.IsDir() {
 			dbs = append(dbs, db)
 		}

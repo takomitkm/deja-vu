@@ -23,7 +23,7 @@ type offsetKindFixtureSpec struct {
 
 // TestRegistryOffsetParseEquivalence verifies byte-offset incremental parsing
 // across every non-DB offset-resuming FileKind in the registry:
-//   - all 33 non-DB offset FileKinds are discovered from allHarnesses()
+//   - all 34 non-DB offset FileKinds are discovered from allHarnesses()
 //   - Match agrees with the FileKind's expected target path
 //   - Parse(p, 0) equals ParseFrom(p, 0, 0)
 //   - LF, CRLF, and UTF-8 BOM+LF variants produce identical sessions
@@ -31,7 +31,7 @@ type offsetKindFixtureSpec struct {
 //   - torn trailing partial lines produce valid UTF-8 without panicking
 func TestRegistryOffsetParseEquivalence(t *testing.T) {
 	offsetKinds := collectNonDBOffsetFileKinds()
-	if got, want := len(offsetKinds), 33; got != want {
+	if got, want := len(offsetKinds), 34; got != want {
 		names := make([]string, 0, len(offsetKinds))
 		for _, k := range offsetKinds {
 			names = append(names, k.Name)
@@ -430,6 +430,16 @@ func offsetFixtureSpecs() map[string]offsetKindFixtureSpec {
 				copyFrom("fixtures/registry/openclaw")(t, base)
 				t.Setenv("DEJA_OPENCLAW_ROOT", filepath.Join(base, "agents"))
 				return filepath.Join(base, "agents", "main", "sessions", "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d.jsonl")
+			},
+		},
+		"joyclaw": {
+			kindName: "joyclaw",
+			setup: func(t *testing.T, work string) string {
+				t.Helper()
+				base := filepath.Join(work, "joyclaw")
+				copyFrom("fixtures/registry/joyclaw")(t, base)
+				t.Setenv("DEJA_JOYCLAW_ROOT", filepath.Join(base, "agents"))
+				return filepath.Join(base, "agents", "main", "sessions", "reg-joyclaw-001.jsonl")
 			},
 		},
 		"copilot": {
