@@ -82,11 +82,15 @@ func diagUnusableRecord(path, id, reason string) {
 }
 
 // SkippedNoun names the unit a harness's skip count is in. The JSONL readers
-// skip lines; Zed skips threads, rows of one database, and "2 lines skipped"
-// sent the reader looking for lines that do not exist (#4341).
+// skip lines; Zed skips threads, rows of one database, and OfficeAce skips
+// events of a shard, so "2 lines skipped" would send the reader looking for
+// lines that do not exist (#4341).
 func SkippedNoun(harness string) string {
-	if harness == "zed" {
+	switch harness {
+	case "zed":
 		return "thread"
+	case "officeace":
+		return "event"
 	}
 	return "line"
 }

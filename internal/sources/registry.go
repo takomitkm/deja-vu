@@ -1082,6 +1082,19 @@ func harnessTable() []Harness { //nolint:funlen // one entry per supported harne
 			}},
 		},
 		{
+			// OfficeAce: conversation events inside the portable install's
+			// data directory (or the runtime data dir), one sequence-numbered
+			// shard set per sha256(threadId). Shards can overlap and be read
+			// out of order, and SQLite holds only title/cwd metadata, so a
+			// change to any shard re-reads the whole session directory.
+			Name: "officeace", Load: LoadOfficeAce, Files: OfficeAceEventFiles,
+			Kinds: []FileKind{{
+				Name:  "officeace",
+				Match: IsOfficeAceEventFile,
+				Parse: fullParse(ParseOfficeAceShard),
+			}},
+		},
+		{
 			// deja's own notes, and the entries committed in the .deja/ of
 			// the repositories deja has been run in. A repo file is read
 			// whole: a merge or a deleted line rewrites it.

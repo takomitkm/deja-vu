@@ -5,7 +5,7 @@ This document is for people changing `deja` internals.
 ## Source parsers
 
 Parsers live in `internal/sources` and return `[]model.Session`. The table is
-what the loader registers: the fifty-five coding agents plus deja's own notes,
+what the loader registers: the fifty-six coding agents plus deja's own notes,
 which is what `deja doctor --sources` prints. `docs/registry/` describes each store's
 layout in detail, and `internal/sources/registry_test.go` checks that index
 against the loader list.
@@ -70,6 +70,7 @@ keeping real links inside a store out of the walk.
 | Claw Code | `clawcode.go` | JSONL transcripts (`session_meta`, `prompt_history`, `message`) and legacy JSON snapshots under `${CLAW_CONFIG_HOME:-~/.claw}/sessions` |
 | CodeArts Desktop | `codearts.go` | JSONL with serde content variants under a two-level session directory |
 | Doubao | `doubao.go` | Chromium IndexedDB (LevelDB + snappy + V8 structured clone) under the Electron user-data root |
+| OfficeAce | `officeace.go` | sequence-numbered JSON event shards and `thread.json` in `${OFFICE_CLAW_DATA_DIR:-~/.office-claw}/runtime/data/conversation-events` (or a portable install's `<install>/data` via `DEJA_OFFICEACE_ROOT`), plus SQLite `oc_kv_hash` metadata |
 | Qoder | `qoder.go` | Claude Code-shaped JSONL under `~/.qoder/projects` |
 | GigaCode CLI | `gigacode.go` | JSONL chats under `${DEJA_GIGACODE_ROOT:-${GIGACODE_HOME:-~/.gigacode}}/projects/<encoded-project>/chats/*.jsonl` plus subagent logs under `subagents/<session>/agent-*.jsonl` |
 | deja notes | `notes.go` | `deja remember` entries in `notes.jsonl` |

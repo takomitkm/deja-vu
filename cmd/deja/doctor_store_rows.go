@@ -283,6 +283,8 @@ func (r *doctorStoreRows) laterStores(sqlite bool) {
 	// Electron user-data root.
 	doubaoRoot := sources.DoubaoRoot()
 	r.files("doubao", doubaoRoot, doctorExists(doubaoRoot), sources.DoubaoFiles())
+	oaRoots := sources.OfficeAceStoreDirs()
+	r.filesSkippingIn("officeace", strings.Join(oaRoots, string(os.PathListSeparator)), oaRoots, doctorAnyExists(oaRoots), sources.OfficeAceEventFiles(), nil, sources.OfficeAceSidecarFiles()...)
 	senpiRoot := sources.SenpiRoot()
 	r.files("senpi", senpiRoot, doctorExists(senpiRoot), sources.SenpiSessionFiles())
 	kimchiRoot := sources.KimchiRoot()

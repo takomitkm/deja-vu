@@ -631,6 +631,12 @@ func detectLocalHarnessRoots(sig *benchHarnessSignals) {
 	if slices.ContainsFunc(sources.CodexRoots(), statExists) {
 		sig.detected["codex"] = true
 	}
+	// OfficeAce keeps its store beside the primary runtime data dir, in the
+	// legacy ~/.office-claw/data tree, or in a portable install's <install>/data:
+	// any discovered store directory counts, not only the primary default.
+	if slices.ContainsFunc(sources.OfficeAceStoreDirs(), statExists) {
+		sig.detected["officeace"] = true
+	}
 	for _, pair := range []struct {
 		name string
 		path string

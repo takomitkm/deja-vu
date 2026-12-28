@@ -63,6 +63,7 @@ This registry records observed on-disk session formats for the harnesses that de
 | [Claw Code](clawcode.md) | JSONL transcripts and legacy JSON snapshots under `~/.claw/sessions` |
 | [CodeArts Desktop](codearts.md) | JSONL transcript in a two-level session directory |
 | [Doubao](doubao.md) | Chromium IndexedDB in a LevelDB directory; the streaming history keeps the bodies |
+| [OfficeAce](officeace.md) | sequence-numbered JSON event shards plus SQLite thread metadata under `~/.office-claw/runtime/data` (or a portable install's `data` directory) |
 
 ## Reporting drift
 

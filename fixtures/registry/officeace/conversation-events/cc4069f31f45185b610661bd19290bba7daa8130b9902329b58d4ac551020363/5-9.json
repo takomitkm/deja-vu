@@ -1,0 +1,81 @@
+[
+  {
+    "type": "conversation.event",
+    "protocolVersion": 1,
+    "threadId": "thread_registry_officeace_001",
+    "turnId": "turn-registry-1",
+    "seq": 5,
+    "eventId": "evt-synthetic-005",
+    "timestamp": 1790000005000,
+    "kind": "agent.message",
+    "payload": {
+      "type": "system_info",
+      "agentId": "office",
+      "content": "{\"type\":\"thinking\",\"agentId\":\"office\",\"text\":\"synthetic plan\",\"mergeStrategy\":\"append\"}"
+    }
+  },
+  {
+    "type": "conversation.event",
+    "protocolVersion": 1,
+    "threadId": "thread_registry_officeace_001",
+    "turnId": "turn-registry-1",
+    "seq": 6,
+    "eventId": "evt-synthetic-006",
+    "timestamp": 1790000006000,
+    "kind": "agent.message",
+    "payload": {
+      "type": "tool_result",
+      "agentId": "office",
+      "toolCallId": "call-synthetic-1",
+      "toolName": "bash",
+      "content": "synthetic tool output"
+    }
+  },
+  {
+    "type": "conversation.event",
+    "protocolVersion": 1,
+    "threadId": "thread_registry_officeace_001",
+    "turnId": "turn-registry-1",
+    "seq": 7,
+    "eventId": "evt-synthetic-007",
+    "timestamp": 1790000007000,
+    "kind": "agent.message",
+    "payload": {
+      "type": "text",
+      "origin": "stream",
+      "agentId": "office",
+      "content": "the fixture is ready."
+    }
+  },
+  {
+    "type": "conversation.event",
+    "protocolVersion": 1,
+    "threadId": "thread_registry_officeace_001",
+    "turnId": "turn-registry-1",
+    "seq": 8,
+    "eventId": "evt-synthetic-008",
+    "timestamp": 1790000008000,
+    "kind": "agent.message",
+    "payload": {
+      "type": "done",
+      "agentId": "office",
+      "isFinal": true,
+      "metadata": {
+        "provider": "synthetic-provider",
+        "model": "synthetic-office-model",
+        "usage": {"inputTokens": 120, "outputTokens": 30, "totalTokens": 150}
+      }
+    }
+  },
+  {
+    "type": "conversation.event",
+    "protocolVersion": 1,
+    "threadId": "thread_registry_officeace_001",
+    "turnId": "turn-registry-1",
+    "seq": 9,
+    "eventId": "evt-synthetic-009",
+    "timestamp": 1790000009000,
+    "kind": "turn.finished",
+    "payload": {"status": "completed"}
+  }
+]
