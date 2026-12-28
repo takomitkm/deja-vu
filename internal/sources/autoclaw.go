@@ -61,10 +61,10 @@ var autoclawChannelDirs = []string{"AutoClaw", "AutoClaw-official", "AutoClaw-ov
 // channel directories under the platform's user-data base.
 func AutoClawRoots() []string {
 	if p := strings.TrimSpace(os.Getenv("DEJA_AUTOCLAW_ROOT")); p != "" {
-		return []string{expandTilde(p)}
+		return []string{filepath.Clean(expandTilde(p))}
 	}
 	if p := strings.TrimSpace(os.Getenv("ZWORK_USER_DATA")); p != "" {
-		return []string{expandTilde(p)}
+		return []string{filepath.Clean(expandTilde(p))}
 	}
 	return autoclawDefaultRoots(runtime.GOOS, Home(), os.Getenv("APPDATA"), ospaths.XDGConfigHome())
 }

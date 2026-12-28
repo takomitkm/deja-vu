@@ -521,6 +521,18 @@ func TestAutoClawRootOverrides(t *testing.T) {
 	if got := AutoClawRoots(); len(got) != 1 || got[0] != want[0] {
 		t.Errorf("AutoClawRoots with tilde override = %v, want %v", got, want)
 	}
+	// The override is normalized to the platform's path shape, the same way
+	// every other root override is (GjcRoot, KiloRoots): a ZWORK_USER_DATA
+	// written with slashes and a redundant separator — the shape the app's
+	// own bootstrap passes on — has to equal what filepath.Join under the
+	// root produces. Unnormalized, the raw forward-slash string never matches
+	// a native Windows join and the root's own children stop resolving.
+	t.Setenv("DEJA_AUTOCLAW_ROOT", "")
+	t.Setenv("ZWORK_USER_DATA", "/tmp/synthetic//zwork-data/")
+	want = []string{filepath.FromSlash("/tmp/synthetic/zwork-data")}
+	if got := AutoClawRoots(); len(got) != 1 || got[0] != want[0] {
+		t.Errorf("AutoClawRoots with unnormalized ZWORK_USER_DATA = %v, want %v", got, want)
+	}
 }
 
 // autoclawHermeticEnv pins the platform user-data bases (and clears the
