@@ -67,7 +67,7 @@ func TestDoctorQwenWorkProbeDispatchIgnoresStoreNameCase(t *testing.T) {
 	dbDir := t.TempDir()
 	seed := func(name, sql string) string {
 		p := filepath.Join(dbDir, name)
-		cmd := exec.Command("sqlite3", p)
+		cmd := exec.CommandContext(t.Context(), "sqlite3", p)
 		cmd.Stdin = strings.NewReader(sql)
 		if out, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("seed %s: %v: %s", name, err, out)

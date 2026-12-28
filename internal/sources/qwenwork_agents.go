@@ -180,7 +180,9 @@ func parseQwenWorkAgentsDBWhere(db string, since time.Time, extra string) ([]mod
 		return nil, nil
 	}
 	if fi, err := os.Stat(db); err != nil || fi.Size() == 0 {
-		return nil, nil //nolint:nilerr // a missing or empty store holds no sessions
+		// A missing or empty store holds no sessions. nilerr does not report
+		// this compound form, so the old //nolint:nilerr is gone (nolintlint).
+		return nil, nil
 	}
 	// chats left-joined to messages: a chat with no rows of its own is still
 	// seen, and dropped with it. Deleted and archived conversations are Qwen
