@@ -5002,6 +5002,8 @@
       "id": "today",
       "store_paths": [
         "%APPDATA%\\Today CN\\IndexedDB\\http_today-desktop.localhost_0.indexeddb.leveldb\\",
+        "~/Library/Application Support/Today CN/IndexedDB/http_today-desktop.localhost_0.indexeddb.leveldb/",
+        "~/.config/Today CN/IndexedDB/http_today-desktop.localhost_0.indexeddb.leveldb/",
         "${DEJA_TODAY_ROOT}\\IndexedDB\\http_today-desktop.localhost_0.indexeddb.leveldb\\"
       ],
       "format_kind": "chromium-indexeddb-leveldb",

@@ -13,6 +13,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -200,7 +201,7 @@ func todayBaseEntries() []sstEntry {
 
 func TestTodayParseAllPartsAndOrdering(t *testing.T) {
 	root := todayStore(t, todayBaseEntries(), nil, false)
-	t.Setenv("APPDATA", root)
+	t.Setenv("DEJA_TODAY_ROOT", filepath.Join(root, todayAppDir))
 	file := todayFile(root)
 
 	files := TodayFiles()
@@ -280,7 +281,7 @@ func todayContains(haystack, needle string) bool { return strings.Contains(hayst
 
 func TestTodayLoadAndStatsAndIncremental(t *testing.T) {
 	root := todayStore(t, todayBaseEntries(), nil, true)
-	t.Setenv("APPDATA", root)
+	t.Setenv("DEJA_TODAY_ROOT", filepath.Join(root, todayAppDir))
 	ss := LoadToday()
 	if len(ss) != 2 {
 		t.Fatalf("LoadToday() = %d sessions, want 2", len(ss))
@@ -345,7 +346,7 @@ func TestTodayMalformedAndVersionHistory(t *testing.T) {
 
 func TestTodayPathMatchAndRegistry(t *testing.T) {
 	root := todayStore(t, todayBaseEntries(), nil, false)
-	t.Setenv("APPDATA", root)
+	t.Setenv("DEJA_TODAY_ROOT", filepath.Join(root, todayAppDir))
 	file := todayFile(root)
 	found := false
 	for _, h := range Registry() {
@@ -477,9 +478,11 @@ func TestTodayDedupMergeAndGapDiagnostics(t *testing.T) {
 }
 
 func TestTodayRootAndEmptyStores(t *testing.T) {
-	// Empty APPDATA falls back to the home directory; both empty yields "".
+	// An unset override falls back to the platform userData directory under
+	// home; without a home there is no root.
 	t.Setenv("DEJA_TODAY_ROOT", "")
 	t.Setenv("APPDATA", "")
+	t.Setenv("XDG_CONFIG_HOME", "")
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
@@ -498,7 +501,7 @@ func TestTodayRootAndEmptyStores(t *testing.T) {
 	}
 	// A zero-time filter returns every session.
 	empty := todayStore(t, nil, nil, false)
-	t.Setenv("APPDATA", empty)
+	t.Setenv("DEJA_TODAY_ROOT", filepath.Join(empty, todayAppDir))
 	if got := LoadToday(); len(got) != 0 {
 		t.Fatalf("LoadToday() on an empty store = %d sessions", len(got))
 	}
@@ -527,6 +530,76 @@ func TestTodayRootAndEmptyStores(t *testing.T) {
 	}
 }
 
+// TodayRoot used the Windows %APPDATA% shape on every host: the darwin branch
+// resolved `~/AppData/Roaming/Today CN` instead of the Electron userData
+// directory `~/Library/Application Support/Today CN`, so the reader never saw
+// a macOS store. Each platform branch is pinned from any host, like
+// devinDataDirFor and codeBuddyIDE4RootFor do for theirs.
+func TestTodayRootMatchesThePlatformHomes(t *testing.T) {
+	home := filepath.Join(t.TempDir(), "home")
+	appData := filepath.Join(home, "AppData", "Roaming")
+	otherData := filepath.Join(t.TempDir(), "elsewhere")
+	for _, tc := range []struct {
+		goos string
+		want string
+	}{
+		{"windows", filepath.Join(appData, todayAppDir)},
+		{"darwin", filepath.Join(home, "Library", "Application Support", todayAppDir)},
+		{"linux", filepath.Join(home, ".config", todayAppDir)},
+	} {
+		if got := todayRootFor(tc.goos, home, appData, ""); got != tc.want {
+			t.Errorf("todayRootFor(%s) = %q, want %q", tc.goos, got, tc.want)
+		}
+	}
+	// The Windows branch ignores XDG_CONFIG_HOME; the POSIX branches honour it
+	// when set and fall back to ~/.config only when it is not.
+	if got := todayRootFor("windows", home, appData, otherData); got != filepath.Join(appData, todayAppDir) {
+		t.Errorf("windows with XDG_CONFIG_HOME = %q, want the APPDATA root", got)
+	}
+	if got := todayRootFor("linux", home, appData, otherData); got != filepath.Join(otherData, todayAppDir) {
+		t.Errorf("linux with XDG_CONFIG_HOME = %q, want %q", got, filepath.Join(otherData, todayAppDir))
+	}
+	// Windows without APPDATA falls back to the home's Roaming directory.
+	if got := todayRootFor("windows", home, "", ""); got != filepath.Join(home, "AppData", "Roaming", todayAppDir) {
+		t.Errorf("windows without APPDATA = %q, want the home Roaming root", got)
+	}
+	// Without a home none of the branches can name a directory.
+	for _, goos := range []string{"windows", "darwin", "linux"} {
+		if got := todayRootFor(goos, "", "", ""); got != "" {
+			t.Errorf("todayRootFor(%s) with no home = %q, want empty", goos, got)
+		}
+	}
+	// TodayRoot follows the host's own branch: on this runner the old
+	// APPDATA-only body returned <home>/AppData/Roaming/Today CN on every
+	// non-Windows host, which is what this pins against.
+	t.Setenv("DEJA_TODAY_ROOT", "")
+	t.Setenv("XDG_CONFIG_HOME", "")
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("APPDATA", appData)
+	want := todayRootFor(runtime.GOOS, Home(), os.Getenv("APPDATA"), "")
+	if got := TodayRoot(); got != want {
+		t.Errorf("TodayRoot() on %s = %q, want %q", runtime.GOOS, got, want)
+	}
+}
+
+// A sloppy override (doubled or trailing separators, forward slashes on
+// Windows) resolves to the same cleaned shape the store walks join under, as
+// every other root override in the package does, and ~ expands first.
+func TestTodayRootOverrideIsNormalized(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("DEJA_TODAY_ROOT", filepath.FromSlash("/tmp/synthetic//today-root/"))
+	if got, want := TodayRoot(), filepath.Clean(filepath.FromSlash("/tmp/synthetic/today-root")); got != want {
+		t.Fatalf("TodayRoot() = %q, want %q", got, want)
+	}
+	t.Setenv("DEJA_TODAY_ROOT", "~/today-root")
+	if got, want := TodayRoot(), filepath.Join(home, "today-root"); got != want {
+		t.Fatalf("TodayRoot(~/today-root) = %q, want %q", got, want)
+	}
+}
+
 func TestTodayEdgeBranches(t *testing.T) {
 	// DEJA_TODAY_ROOT wins over APPDATA.
 	root := t.TempDir()
@@ -541,6 +614,7 @@ func TestTodayEdgeBranches(t *testing.T) {
 	// Neither override nor home yields an empty root.
 	t.Setenv("DEJA_TODAY_ROOT", "")
 	t.Setenv("APPDATA", "")
+	t.Setenv("XDG_CONFIG_HOME", "")
 	t.Setenv("HOME", "")
 	t.Setenv("USERPROFILE", "")
 	if got := TodayRoot(); got != "" {
@@ -727,7 +801,7 @@ func TestTodayZeroTimestampIsZeroTime(t *testing.T) {
 
 func TestTodayLevelDbFileMustLiveUnderIndexedDb(t *testing.T) {
 	root := todayStore(t, todayBaseEntries(), nil, false)
-	t.Setenv("APPDATA", root)
+	t.Setenv("DEJA_TODAY_ROOT", filepath.Join(root, todayAppDir))
 	if !IsTodayLevelDbFile(todayFile(root)) {
 		t.Fatal("IsTodayLevelDbFile rejected the store under IndexedDB")
 	}

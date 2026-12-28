@@ -1,12 +1,12 @@
 # Today CN
 
 - **ID**: `today`
-- **Store**: `%APPDATA%\Today CN\IndexedDB\http_today-desktop.localhost_0.indexeddb.leveldb\` — a Chromium IndexedDB database in a LevelDB directory
+- **Store**: `%APPDATA%\Today CN\IndexedDB\http_today-desktop.localhost_0.indexeddb.leveldb\` — a Chromium IndexedDB database in a LevelDB directory (macOS: `~/Library/Application Support/Today CN/`, Linux: `~/.config/Today CN/`)
 - **Read overrides**: `DEJA_TODAY_ROOT` replaces the user-data root
 - **Format**: Chromium IndexedDB — LevelDB + snappy + Blink SerializedScriptValue / V8 structured clone
 - **Needs**: nothing extra
 
-Today (Today CN desktop, `today-desktop-cn 1.24.0`, AppID `ai.today.desktop.app.cn`) keeps its conversations in one Chromium IndexedDB LevelDB directory under `%APPDATA%\Today CN\IndexedDB`. The `http_today-desktop.localhost_0.indexeddb.leveldb` database holds `canonicalMessages` plus `conversationState`, `messageSegments`, `conversationCacheMetadata`, `taskSnapshots`, `pendingOutbounds`, `threadSuppressions` and `favoriteItems`; the `.indexeddb.blob` directory holds spilled attachments, not transcripts.
+Today (Today CN desktop, `today-desktop-cn 1.24.0`, AppID `ai.today.desktop.app.cn`) is an Electron app: it keeps its conversations in one Chromium IndexedDB LevelDB directory under its Electron userData directory (`%APPDATA%\Today CN\IndexedDB` on Windows, `~/Library/Application Support/Today CN/IndexedDB` on macOS, `~/.config/Today CN/IndexedDB` elsewhere). The `http_today-desktop.localhost_0.indexeddb.leveldb` database holds `canonicalMessages` plus `conversationState`, `messageSegments`, `conversationCacheMetadata`, `taskSnapshots`, `pendingOutbounds`, `threadSuppressions` and `favoriteItems`; the `.indexeddb.blob` directory holds spilled attachments, not transcripts.
 
 deja reuses the three-layer decoder written for Doubao Desktop (`doubao_leveldb.go`, `doubao_idb.go`): LevelDB SSTables and write-ahead log, Chromium's IDBValue wrapper, and V8's structured-serialization stream. Today's records are recognised by value shape (`role` + `conversationId` + `body.parts`) rather than by Dexie's object-store number, which can drift. Conversations are grouped by `conversationId` and ordered by `segmentOrder`, with `createdAt`/`updatedAt`/`cursor` as tie-breakers.
 

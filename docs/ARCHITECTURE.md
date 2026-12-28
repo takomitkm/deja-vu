@@ -70,7 +70,7 @@ keeping real links inside a store out of the walk.
 | Claw Code | `clawcode.go` | JSONL transcripts (`session_meta`, `prompt_history`, `message`) and legacy JSON snapshots under `${CLAW_CONFIG_HOME:-~/.claw}/sessions` |
 | CodeArts Desktop | `codearts.go` | JSONL with serde content variants under a two-level session directory |
 | Doubao | `doubao.go` | Chromium IndexedDB (LevelDB + snappy + V8 structured clone) under the Electron user-data root |
-| Today CN | `today.go` | Chromium IndexedDB (LevelDB + snappy + V8 structured clone) under `%APPDATA%\Today CN\IndexedDB` |
+| Today CN | `today.go` | Chromium IndexedDB (LevelDB + snappy + V8 structured clone) under the Electron user-data root |
 | Qoder | `qoder.go` | Claude Code-shaped JSONL under `~/.qoder/projects` |
 | GigaCode CLI | `gigacode.go` | JSONL chats under `${DEJA_GIGACODE_ROOT:-${GIGACODE_HOME:-~/.gigacode}}/projects/<encoded-project>/chats/*.jsonl` plus subagent logs under `subagents/<session>/agent-*.jsonl` |
 | deja notes | `notes.go` | `deja remember` entries in `notes.jsonl` |

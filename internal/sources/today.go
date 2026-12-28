@@ -1,11 +1,13 @@
 package sources
 
-// Today (Today CN desktop, ai.today.desktop.app.cn) keeps its conversations in
-// a Chromium IndexedDB LevelDB directory under
-// `%APPDATA%\Today CN\IndexedDB\http_today-desktop.localhost_0.indexeddb.leveldb`.
-// The three-layer decoder in doubao_leveldb.go and doubao_idb.go is reused as
-// is; this file locates the store and reads Today's Dexie `canonicalMessages`
-// records out of the decoded values.
+// Today (Today CN desktop, ai.today.desktop.app.cn) is an Electron app, so it
+// keeps its Chromium IndexedDB LevelDB directory under its Electron userData
+// directory: `%APPDATA%\Today CN\IndexedDB\http_today-desktop.localhost_0.indexeddb.leveldb`
+// on Windows, `~/Library/Application Support/Today CN/...` on macOS and
+// `~/.config/Today CN/...` elsewhere (see TodayRoot and the sibling Doubao
+// resolver in doubao.go). The three-layer decoder in doubao_leveldb.go and
+// doubao_idb.go is reused as is; this file locates the store and reads
+// Today's Dexie `canonicalMessages` records out of the decoded values.
 //
 // Each canonicalMessages value carries:
 //
@@ -28,12 +30,14 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"sort"
 	"strings"
 	"time"
 
 	"github.com/vshulcz/deja-vu/internal/model"
+	"github.com/vshulcz/deja-vu/internal/ospaths"
 	"github.com/vshulcz/deja-vu/internal/sources/ingestio"
 )
 
@@ -61,18 +65,43 @@ var todayPartTypes = map[string]bool{
 // TodayRoot returns the Today CN user-data root. DEJA_TODAY_ROOT replaces it.
 func TodayRoot() string {
 	if p := strings.TrimSpace(os.Getenv("DEJA_TODAY_ROOT")); p != "" {
-		return p
+		return filepath.Clean(expandTilde(p))
 	}
-	app := strings.TrimSpace(os.Getenv("APPDATA"))
-	if app == "" {
-		if h := Home(); h != "" {
-			app = filepath.Join(h, "AppData", "Roaming")
+	return todayRootFor(runtime.GOOS, Home(), os.Getenv("APPDATA"), ospaths.XDGConfigHome())
+}
+
+// todayRootFor is TodayRoot with the platform and its homes spelled out, so
+// the darwin and windows branches are covered from any host the same way
+// devinDataDirFor and codeBuddyIDE4RootFor are. Today CN is an Electron app,
+// so its userData directory is `%APPDATA%\Today CN` on Windows,
+// `~/Library/Application Support/Today CN` on macOS, and under the XDG config
+// home (`~/.config/Today CN` by default) elsewhere.
+func todayRootFor(goos, home, appData, xdgConfig string) string {
+	switch goos {
+	case "windows":
+		appData = strings.TrimSpace(appData)
+		if appData != "" {
+			return filepath.Join(appData, todayAppDir)
 		}
+		if home == "" {
+			return ""
+		}
+		return filepath.Join(home, "AppData", "Roaming", todayAppDir)
+	case "darwin":
+		if home == "" {
+			return ""
+		}
+		return filepath.Join(home, "Library", "Application Support", todayAppDir)
+	default:
+		cfg := strings.TrimSpace(xdgConfig)
+		if cfg != "" {
+			return filepath.Join(cfg, todayAppDir)
+		}
+		if home == "" {
+			return ""
+		}
+		return filepath.Join(home, ".config", todayAppDir)
 	}
-	if app == "" {
-		return ""
-	}
-	return filepath.Join(app, todayAppDir)
 }
 
 // TodayIndexedDbDirs lists the chat window's IndexedDB LevelDB directories
