@@ -840,7 +840,9 @@ func TestDoubaoVarintRejectsOverflowTenBytes(t *testing.T) {
 		t.Fatalf("readVarint(non-canonical zero) = (%d, %v), want (0, nil)", v, err)
 	}
 	// The eleventh byte stays the "varint too long" path — unchanged.
-	eleven := append(overflow, 0x01)
+	eleven := make([]byte, 0, len(overflow)+1)
+	eleven = append(eleven, overflow...)
+	eleven = append(eleven, 0x01)
 	if _, _, err := readVarint(eleven, 0); err == nil {
 		t.Fatal("readVarint accepted a run past ten bytes")
 	}
