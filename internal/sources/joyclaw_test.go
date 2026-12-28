@@ -44,12 +44,24 @@ func joyclawSessionPath(root, agent, id string) string {
 	return filepath.Join(root, agent, "sessions", id+".jsonl")
 }
 
+// joyclawEnvAppData is the Electron userData directory JoyClaw resolves to
+// under the pinned joyclawEnv: %APPDATA%\JoyClaw on Windows,
+// ~/Library/Application Support/JoyClaw on macOS and ~/.config/JoyClaw
+// elsewhere.
+func joyclawEnvAppData(tmp string) string {
+	switch runtime.GOOS {
+	case "windows":
+		return filepath.Join(tmp, "appdata", "JoyClaw")
+	case "darwin":
+		return filepath.Join(tmp, "home", "Library", "Application Support", "JoyClaw")
+	default:
+		return filepath.Join(tmp, "home", ".config", "JoyClaw")
+	}
+}
+
 func TestJoyClawDefaultRootsAndPathExclusivity(t *testing.T) {
 	tmp := joyclawEnv(t)
-	wantState := filepath.Join(tmp, "appdata", "JoyClaw", "state")
-	if runtime.GOOS != "windows" {
-		wantState = filepath.Join(tmp, "home", ".config", "JoyClaw", "state")
-	}
+	wantState := filepath.Join(joyclawEnvAppData(tmp), "state")
 	if got := JoyClawStateDir(); got != wantState {
 		t.Errorf("JoyClawStateDir = %q, want %q", got, wantState)
 	}
@@ -117,10 +129,7 @@ func TestJoyClawDefaultRootsAndPathExclusivity(t *testing.T) {
 // decline it, while an OpenClaw store outside JoyClaw's state keeps its own.
 func TestOpenClawDeclinesJoyClawStateSidecarsAndStores(t *testing.T) {
 	tmp := joyclawEnv(t)
-	wantState := filepath.Join(tmp, "appdata", "JoyClaw", "state")
-	if runtime.GOOS != "windows" {
-		wantState = filepath.Join(tmp, "home", ".config", "JoyClaw", "state")
-	}
+	wantState := filepath.Join(joyclawEnvAppData(tmp), "state")
 	t.Setenv("OPENCLAW_STATE_DIR", wantState)
 	root := filepath.Join(wantState, "agents")
 	sidecar := filepath.Join(root, "main", "sessions", "sessions.json")
@@ -197,11 +206,12 @@ func TestJoyClawUnderStateCanonicalAndWindowsCase(t *testing.T) {
 	}
 	if runtime.GOOS != "windows" {
 		tmp := joyclawEnv(t)
-		state := filepath.Join(tmp, "home", ".config", "JoyClaw", "state")
+		appData := joyclawEnvAppData(tmp)
+		state := filepath.Join(appData, "state")
 		if !underJoyClawState(filepath.Join(state, "agents", "main", "sessions", "s.jsonl")) {
 			t.Error("underJoyClawState rejected a path inside JoyClaw's state")
 		}
-		lower := filepath.Join(tmp, "home", ".config", "joyclaw", "state", "agents", "main", "sessions", "s.jsonl")
+		lower := filepath.Join(filepath.Dir(appData), "joyclaw", "state", "agents", "main", "sessions", "s.jsonl")
 		if underJoyClawState(lower) {
 			t.Error("underJoyClawState folded case on POSIX, where JoyClaw and joyclaw are different directories")
 		}
