@@ -425,8 +425,7 @@ func TestAutoClawDuplicateEntriesAreAppliedOnce(t *testing.T) {
 	beta := autoclawSessionByID(t, ss, "sess-beta")
 	users, summaries := 0, 0
 	for _, m := range alpha.Messages {
-		switch m.Role {
-		case model.RoleSummary:
+		if m.Role == model.RoleSummary {
 			summaries++
 		}
 	}

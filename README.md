@@ -41,7 +41,7 @@ sh -c 'installer=$(curl -fsSL https://raw.githubusercontent.com/vshulcz/deja-vu/
 <!-- install-hero:end -->
 
 ```sh
-$ deja "jwt refresh token"             # lexical + structural search across 55 coding agents
+$ deja "jwt refresh token"             # lexical + structural search across 56 coding agents
 $ deja handoff --to codex              # transfer goal, decisions & open work across agents
 $ deja sync ssh devbox                 # encrypted session & memory sync across machines
 $ deja restore internal/auth/jwt.go    # recover an edit span replaced before git commit
@@ -395,7 +395,7 @@ go run ./scripts/bench read       # SQLite store parser scaling benchmark
 
 | Model | History before install | Capture step | Runtime dependency | File recovery |
 | --- | --- | --- | --- | --- |
-| **deja-vu** (transcript index) | Full existing stores across 55 harnesses | None | Single Go binary | `deja restore <path>` |
+| **deja-vu** (transcript index) | Full existing stores across 56 harnesses | None | Single Go binary | `deja restore <path>` |
 | Record-forward MCP servers | Starts empty from install | Explicit writes / observer hooks | Background worker / LLM calls | No |
 | Raw transcript grep | Full logs | None | Manual search, high noise | No |
 

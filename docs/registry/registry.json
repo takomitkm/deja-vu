@@ -502,27 +502,27 @@
         "mcp": {
           "state": "blocked",
           "why": "AutoClaw (zwork) is a desktop app with no MCP client configuration to register deja's server with; its history is still indexed and searchable from every other agent deja serves",
-          "source": "zwork 2.7.0 %APPDATA%\\AutoClaw-official"
+          "source": "https://github.com/Nwflower/dsh-chat-import/pull/147"
         },
         "auto": {
           "state": "blocked",
           "why": "the desktop app exposes no hook surface, so recall cannot be wired into its turns; sessions still answer through the MCP server and the index",
-          "source": "zwork 2.7.0 %APPDATA%\\AutoClaw-official"
+          "source": "https://github.com/Nwflower/dsh-chat-import/pull/147"
         },
         "skill": {
           "state": "blocked",
           "why": "the desktop app has no skill catalogue an agent picks from by name, so there is no place to install a shared skill file; deja can only read its transcripts",
-          "source": "zwork 2.7.0 %APPDATA%\\AutoClaw-official"
+          "source": "https://github.com/Nwflower/dsh-chat-import/pull/147"
         },
         "command": {
           "state": "blocked",
           "why": "the desktop app has no user-definable slash commands, so a /deja command cannot be registered there; recall stays one MCP tool call away",
-          "source": "zwork 2.7.0 %APPDATA%\\AutoClaw-official"
+          "source": "https://github.com/Nwflower/dsh-chat-import/pull/147"
         },
         "resume": {
           "state": "impossible",
           "why": "the desktop app has no CLI that reopens one past session by id, so there is no command to hand back for resuming a session",
-          "source": "zwork 2.7.0 %APPDATA%\\AutoClaw-official"
+          "source": "https://github.com/Nwflower/dsh-chat-import/pull/147"
         }
       },
       "surfaces": {
@@ -530,43 +530,78 @@
           "status": "no",
           "proof": "blocked",
           "note": "the desktop app has no prompt log or status surface a hook could serve a digest into",
-          "source": "zwork 2.7.0"
+          "source": "https://github.com/Nwflower/dsh-chat-import/pull/147"
         },
         "prompt": {
           "status": "no",
           "proof": "blocked",
           "note": "there is no UserPromptSubmit hook to serve recall on; the app exposes no hook runner at all",
-          "source": "zwork 2.7.0"
+          "source": "https://github.com/Nwflower/dsh-chat-import/pull/147"
         },
         "pre_tool": {
           "status": "no",
           "proof": "blocked",
           "note": "no PreToolUse hook exists, so a file or command decision cannot reach the model before it acts",
-          "source": "zwork 2.7.0"
+          "source": "https://github.com/Nwflower/dsh-chat-import/pull/147"
         },
         "failure": {
           "status": "no",
           "proof": "blocked",
           "note": "no PostToolUse hook exists, so a failed command cannot be answered from past runs",
-          "source": "zwork 2.7.0"
+          "source": "https://github.com/Nwflower/dsh-chat-import/pull/147"
         },
         "compaction_reset": {
           "status": "no",
           "proof": "blocked",
           "note": "the app has no compaction hook to observe; summaries live in neutral_session_entries",
-          "source": "zwork 2.7.0"
+          "source": "https://github.com/Nwflower/dsh-chat-import/pull/147"
         },
         "compaction_capture": {
           "status": "no",
           "proof": "blocked",
           "note": "the app has no compaction hook to observe; summaries live in neutral_session_entries",
-          "source": "zwork 2.7.0"
+          "source": "https://github.com/Nwflower/dsh-chat-import/pull/147"
         },
         "compaction_packet": {
           "status": "no",
           "proof": "blocked",
           "note": "no compaction hook exists to serve a handoff packet into",
-          "source": "zwork 2.7.0"
+          "source": "https://github.com/Nwflower/dsh-chat-import/pull/147"
+        },
+        "mcp": {
+          "status": "no",
+          "proof": "blocked",
+          "note": "the app has no MCP client to register deja's server with; its history is still indexed and searchable from every other agent",
+          "source": "https://github.com/Nwflower/dsh-chat-import/pull/147"
+        },
+        "handoff": {
+          "status": "partial",
+          "proof": "stand",
+          "note": "paste only: the desktop app has no CLI to reopen a session, so deja prints the packet to paste",
+          "source": "https://github.com/Nwflower/dsh-chat-import/pull/147"
+        },
+        "session_end": {
+          "status": "no",
+          "proof": "blocked",
+          "note": "no SessionEnd hook exists to deliver a handoff or digest at",
+          "source": "https://github.com/Nwflower/dsh-chat-import/pull/147"
+        },
+        "rules": {
+          "status": "no",
+          "proof": "blocked",
+          "note": "the desktop app reads no rules file a third party can write; the runtime's own scope is the only instructions file",
+          "source": "https://github.com/Nwflower/dsh-chat-import/pull/147"
+        },
+        "statusline": {
+          "status": "no",
+          "proof": "blocked",
+          "note": "the desktop app has no status line, footer or toast a third party can write to",
+          "source": "https://github.com/Nwflower/dsh-chat-import/pull/147"
+        },
+        "reader": {
+          "status": "yes",
+          "proof": "fixture",
+          "note": "internal/sources/autoclaw.go reads the per-account runtime.sqlite stores and folds projection rows"
         }
       }
     },

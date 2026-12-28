@@ -689,6 +689,7 @@ var compactionPlanBuilders = map[string]func(id string, safeID bool) compactionS
 	"zenflow":      compactionPlanZenflow,
 	"ante":         compactionPlanAnte,
 	"freehand":     compactionPlanFreeHand,
+	"autoclaw":     compactionPlanAutoClaw,
 	"deja":         compactionPlanDeja,
 }
 
@@ -1316,6 +1317,10 @@ func compactionPlanFreeHand(id string, safeID bool) compactionSearchPlan {
 		p.walks = append(p.walks, compactionDatedSpec{dir: r, maxDepth: 2})
 	}
 	return p
+}
+
+func compactionPlanAutoClaw(_ string, _ bool) compactionSearchPlan {
+	return compactionSearchPlan{dbs: AutoClawDBs()}
 }
 
 func compactionPlanDeja(_ string, _ bool) compactionSearchPlan {

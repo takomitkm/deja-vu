@@ -41,7 +41,7 @@ sh -c 'installer=$(curl -fsSL https://raw.githubusercontent.com/vshulcz/deja-vu/
 <!-- install-hero:end -->
 
 ```sh
-$ deja "jwt refresh token"             # recherche lexicale et structurelle sur 55 agents de programmation
+$ deja "jwt refresh token"             # recherche lexicale et structurelle sur 56 agents de programmation
 $ deja handoff --to codex              # transférer objectif, décisions et travail restant entre agents
 $ deja sync ssh devbox                 # synchronise sessions et mémoires chiffrées par SSH
 $ deja restore internal/auth/jwt.go    # récupérer des éditions écrasées avant git commit
@@ -52,7 +52,7 @@ $ deja blame internal/auth/jwt.go:42   # identifier quelle session d'agent a éc
 
 Les agents de programmation écrivent déjà leurs transcriptions localement en JSONL et SQLite (`~/.claude`, `~/.codex`, Cursor `state.vscdb`, OpenCode, Gemini CLI, Hermes et tous les autres clients pris en charge). `deja` indexe ces transcriptions sur place dans un index inversé en ajout seul sous `~/.cache/deja` et expose cette mémoire via TUI terminal, CLI, serveur MCP et hooks de cycle de vie.
 
-- **Rétroactif dès le premier jour.** Les transcriptions existantes des [55 agents](#supported-harnesses) sont immédiatement interrogeables, sans démon de capture en arrière-plan ni clé API.
+- **Rétroactif dès le premier jour.** Les transcriptions existantes des [56 agents](#supported-harnesses) sont immédiatement interrogeables, sans démon de capture en arrière-plan ni clé API.
 - **Survit à `/compact` et aux réinitialisations de contexte.** Extrait tâches en cours, décisions prises, fichiers touchés et commandes de contrôle avant la compaction, puis injecte un paquet de reprise borné au tour suivant ([détails](../compaction.md)).
 - **Passage de relais entre agents (`deja handoff`).** Transmet objectif, règles durables, fichiers modifiés, vérifications réussies et tâches ouvertes d'un client à un autre.
 - **Synchronisation SSH chiffrée entre machines (`deja sync ssh`).** Échange les deltas de sessions chiffrés, mémoires épinglées et marqueurs de suppression entre postes et serveurs distants.
@@ -238,7 +238,7 @@ Référence : [commandes CLI](https://vshulcz.github.io/deja-vu/guide/commands.h
 
 ## Agents pris en charge
 
-Les 55 agents de programmation pris en charge partagent le même index, le même CLI et le même serveur MCP (`DEJA_*_ROOT` et variables d'environnement natives sont respectées ; [registre des formats de session](https://vshulcz.github.io/deja-vu/registry/README.html)). TRAE IDE chiffre sa base de discussions ; `deja install trae-ide` configure MCP et les skills (et les hooks via `trae-ide-auto` une fois activés dans l'IDE) sans lire les transcriptions.
+Les 56 agents de programmation pris en charge partagent le même index, le même CLI et le même serveur MCP (`DEJA_*_ROOT` et variables d'environnement natives sont respectées ; [registre des formats de session](https://vshulcz.github.io/deja-vu/registry/README.html)). TRAE IDE chiffre sa base de discussions ; `deja install trae-ide` configure MCP et les skills (et les hooks via `trae-ide-auto` une fois activés dans l'IDE) sans lire les transcriptions.
 
 <!-- matrix:start -->
 Claude Code &middot; Codex CLI &middot; Cursor &middot; opencode &middot; Gemini CLI &middot; Antigravity &middot; OpenClaw &middot; Hermes &middot; Zed &middot; aider &middot; Amp &middot; Ante &middot; FreeHand &middot; AutoClaw &middot; Cherry Studio &middot; Claw Code &middot; Cline &middot; CodeArts Desktop &middot; CodeBuddy Code &middot; CodeWhale &middot; Command Code &middot; Continue &middot; Copilot CLI &middot; VS Code Copilot Chat &middot; Crush &middot; DeepSeek Harness &middot; Devin CLI &middot; Doubao &middot; gajae-code &middot; Goose &middot; Grok Build &middot; JetBrains AI Assistant &middot; Junie &middot; Kilo Code &middot; Kimchi Coding &middot; Kimi Code &middot; Kiro &middot; MiniMax Code &middot; MiMo-Code &middot; Muse Code &middot; TeleAgent &middot; Omnigent &middot; omp (Oh My Pi) &middot; Orca &middot; pi &middot; prime-agent (PrimeIntellect) &middot; Qoder &middot; Qwen Code &middot; GigaCode CLI &middot; Reasonix &middot; Roo Code &middot; Senpi &middot; TRAE CLI &middot; Windsurf / Devin Desktop &middot; ZCode &middot; Zenflow.
@@ -450,4 +450,4 @@ Signalez les bugs dans [GitHub Issues](https://github.com/vshulcz/deja-vu/issues
 
 MIT © [Vladislav Shulcz](https://github.com/vshulcz)
 
-<!-- source-sha256: 630348a86fdfafea -->
+<!-- source-sha256: 03b7cf1d206ce4ac -->

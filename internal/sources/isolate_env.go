@@ -55,6 +55,7 @@ var isolatedHarnessEnvVars = []string{
 	"TRAECLI_HOME",
 	"TRAE_HOME",
 	"WORKBUDDY_CONFIG_DIR",
+	"ZWORK_USER_DATA",
 }
 
 func redirectedBaseEnv(root string) map[string]string {
