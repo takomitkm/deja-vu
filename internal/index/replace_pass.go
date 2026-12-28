@@ -221,6 +221,24 @@ func (rp *replacePass) skip(p string, err error) {
 	} else {
 		delete(rp.files, p)
 	}
+	// A file the pass could not read says nothing for the whole store behind it.
+	// NoteFullStoreDirs marked the directory before any read, and carry drops a
+	// store's records on that mark alone: once the last file of the directory is
+	// skipped no read of it happened at all, so the sessions the rewrite was to
+	// replace were never written again, and the store — which only went unread
+	// for this pass — left the index empty. That is #2025's trade for a database
+	// read from its watermark, asked of a store that was not read at all. Keep
+	// the records and the old state stamped above: the next pass reads the file
+	// again. Only a directory with no file left to read loses the mark, so a
+	// sibling the pass did read still replaces the store.
+	if dir := filepath.Dir(p); rp.fullStoreDirs[dir] {
+		for q := range rp.changed {
+			if filepath.Dir(q) == dir {
+				return
+			}
+		}
+		delete(rp.fullStoreDirs, dir)
+	}
 }
 
 // take adds what p handed back to the sessions this pass replaces.
