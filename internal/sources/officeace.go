@@ -61,7 +61,16 @@ const (
 	// officeAceProtocolVersion is the envelope version this reader was
 	// measured against.
 	officeAceProtocolVersion = 1
+	// officeAceCutoverDir names the directory holding the migration's own
+	// bookkeeping beside the store, and officeAceCutoverFiles the two files
+	// measured there (the manifest and its empty dump). Named by hand so an
+	// unexpected cutover file still shows up in doctor.
+	officeAceCutoverDir = "redis-cutover"
 )
+
+// officeAceCutoverFiles lists the proven cutover metadata by name — the files
+// deja has seen the app write, not a glob for whatever a future version adds.
+var officeAceCutoverFiles = []string{"manifest.json", "dump.jsonl"}
 
 // officeAceInstallDir resolves the data directory of a portable Windows
 // OfficeAce install (<install>/data, holding conversation-events/ and
@@ -286,21 +295,55 @@ func OfficeAceEventFiles() []string {
 	return out
 }
 
-// OfficeAceSidecarFiles lists the store's own bookkeeping beside the event
-// shards — each thread's thread.json (the metadata the reader reads), the
-// SQLite databases and their -wal/-shm companions, and the app's migration
-// cutover files — so doctor places them rather than counting them as
-// transcripts deja could not read.
+// OfficeAceSidecarFiles lists the store's own bookkeeping by name, not by
+// sweeping the tree for everything that is not a shard: each thread's
+// thread.json (the metadata the reader reads), the storage.sqlite beside each
+// store directory and its -wal/-shm companions, and the measured migration
+// cutover files. Naming the shapes keeps doctor's "not recognised here" alive —
+// an unknown .json at the wrong level, or a pseudo-shard, must still be counted
+// as a transcript deja could not read — and skips the whole-root walk the
+// negation needed on every doctor pass.
 func OfficeAceSidecarFiles() []string {
-	shards := map[string]bool{}
-	for _, p := range OfficeAceEventFiles() {
-		shards[filepath.Clean(p)] = true
-	}
 	var out []string
-	for _, dir := range OfficeAceStoreDirs() {
-		out = append(out, walkFiles(dir, func(p string) bool {
-			return !shards[filepath.Clean(p)]
-		})...)
+	seen := map[string]bool{}
+	add := func(p string) {
+		clean := filepath.Clean(p)
+		if seen[clean] {
+			return
+		}
+		seen[clean] = true
+		out = append(out, clean)
+	}
+	for _, root := range OfficeAceEventRoots() {
+		store := filepath.Dir(root)
+		// The thread metadata in each thread directory — a shard's parent is
+		// one of these directories, so a thread.json beside a real shard is
+		// listed without walking the shards themselves.
+		if entries, err := os.ReadDir(root); err == nil {
+			for _, e := range entries {
+				if !e.IsDir() {
+					continue
+				}
+				threadFile := filepath.Join(root, e.Name(), officeAceThreadFile)
+				if _, err := os.Stat(threadFile); err == nil {
+					add(threadFile)
+				}
+			}
+		}
+		// The SQLite store and its write-ahead companions, when present.
+		db := filepath.Join(store, officeAceDBFile)
+		for _, cand := range []string{db, db + "-wal", db + "-shm"} {
+			if _, err := os.Stat(cand); err == nil {
+				add(cand)
+			}
+		}
+		// The migration cutover files, each only when present.
+		for _, name := range officeAceCutoverFiles {
+			cut := filepath.Join(store, officeAceCutoverDir, name)
+			if _, err := os.Stat(cut); err == nil {
+				add(cut)
+			}
+		}
 	}
 	return out
 }

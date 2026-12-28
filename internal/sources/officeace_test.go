@@ -1046,6 +1046,69 @@ func TestOfficeAceSidecarFilesPlaceStoreBookkeeping(t *testing.T) {
 	}
 }
 
+// The sidecar list names the store's own bookkeeping and stops there. An
+// unknown .json inside a thread directory, a pseudo-shard below the thread
+// level, and a cutover file deja has not seen are not bookkeeping deja knows:
+// they stay out of the list, so doctor still counts them as not recognised.
+func TestOfficeAceSidecarFilesExcludeUnknownFiles(t *testing.T) {
+	home := officeaceTestEnv(t)
+	data := filepath.Join(home, "officeace-data")
+	t.Setenv("DEJA_OFFICEACE_ROOT", data)
+	dir := filepath.Join(data, officeAceEventsDir, "synthetic-strict")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	shard := officeaceWriteShard(t, dir, "1-2.json",
+		officeaceEvent(1, 1790000001000, "turn-1", "turn.started", map[string]any{"content": "strict question"}),
+	)
+	threadFile := filepath.Join(dir, officeAceThreadFile)
+	if err := os.WriteFile(threadFile, []byte(`{"threadId":"thread_officeace_strict"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	stray := filepath.Join(dir, "stray.json")
+	if err := os.WriteFile(stray, []byte(`{"note":"unknown file in a thread dir"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	nested := filepath.Join(dir, "scratch")
+	if err := os.MkdirAll(nested, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	pseudo := filepath.Join(nested, "1-2.json")
+	if err := os.WriteFile(pseudo, []byte(`[]`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cutover := filepath.Join(data, "redis-cutover")
+	if err := os.MkdirAll(cutover, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	manifest := filepath.Join(cutover, "manifest.json")
+	if err := os.WriteFile(manifest, []byte(`{"phase":"done"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	mystery := filepath.Join(cutover, "mystery.json")
+	if err := os.WriteFile(mystery, []byte(`{}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	db := filepath.Join(data, officeAceDBFile)
+	if err := os.WriteFile(db, []byte("db"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]bool{}
+	for _, p := range OfficeAceSidecarFiles() {
+		got[filepath.Clean(p)] = true
+	}
+	for _, want := range []string{threadFile, manifest, db} {
+		if !got[filepath.Clean(want)] {
+			t.Errorf("OfficeAceSidecarFiles missing known bookkeeping %s", want)
+		}
+	}
+	for _, notWant := range []string{shard, stray, pseudo, mystery} {
+		if got[filepath.Clean(notWant)] {
+			t.Errorf("OfficeAceSidecarFiles listed unknown file %s", notWant)
+		}
+	}
+}
+
 // The portable-install probe is memoised for the process: OfficeAceEventRoots
 // runs for every file the registry matches, and uncached each run reads the
 // registry once more.
@@ -1072,7 +1135,7 @@ func TestOfficeAceInstallDirProbedOnceForManyFiles(t *testing.T) {
 	}
 	ResetOfficeAceInstallDirCacheForTest()
 	wantRoot := filepath.Join(installData, officeAceEventsDir)
-	for i := 0; i < 3; i++ {
+	for range 3 {
 		found := false
 		for _, r := range OfficeAceEventRoots() {
 			if r == wantRoot {
@@ -1083,7 +1146,7 @@ func TestOfficeAceInstallDirProbedOnceForManyFiles(t *testing.T) {
 			t.Fatalf("OfficeAceEventRoots did not include the injected install root %s", wantRoot)
 		}
 	}
-	for i := 0; i < 3; i++ {
+	for range 3 {
 		if !IsOfficeAceEventFile(shard) {
 			t.Fatalf("IsOfficeAceEventFile rejected %s", shard)
 		}

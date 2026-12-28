@@ -294,3 +294,43 @@ func TestDoctorPlacesOfficeAceSidecars(t *testing.T) {
 		t.Errorf("doctor row = %q, want the thread.json and cutover files placed as sidecars", row)
 	}
 }
+
+// Placing bookkeeping must not silence the count it exists to clean: with the
+// known thread.json and cutover manifest beside the shard AND one unknown
+// .json in the thread directory and one in redis-cutover, the row still names
+// exactly those two as not recognised here.
+func TestDoctorStillCountsUnknownFilesBesideOfficeAceSidecars(t *testing.T) {
+	hermeticEnv(t)
+	t.Setenv("DEJA_OFFICEACE_ROOT", "")
+	t.Setenv("OFFICE_CLAW_DATA_DIR", "")
+	t.Cleanup(sources.SetOfficeAceInstallDirForTest(func() string { return "" }))
+	data := filepath.Join(os.Getenv("HOME"), ".office-claw", "runtime", "data")
+	officeaceSyntheticShard(t, data)
+	threadDir := filepath.Join(data, "conversation-events", "synthetic-thread-hash")
+	if err := os.WriteFile(filepath.Join(threadDir, "thread.json"),
+		[]byte(`{"threadId":"thread_officeace_synthetic"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(data, "redis-cutover"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(data, "redis-cutover", "manifest.json"), []byte(`{}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(threadDir, "stray.json"),
+		[]byte(`{"note":"unknown file in a thread dir"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(data, "redis-cutover", "mystery.json"), []byte(`{}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	doctorHarnesses(&out, t.TempDir())
+	row := harnessRow(t, out.String(), "officeace")
+	if !strings.Contains(row, "found") {
+		t.Fatalf("doctor row = %q, want found", row)
+	}
+	if !strings.Contains(row, "2 not recognised here") {
+		t.Errorf("doctor row = %q, want the stray.json and mystery.json counted, not the placed thread.json and manifest", row)
+	}
+}
