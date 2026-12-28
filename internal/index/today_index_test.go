@@ -315,7 +315,7 @@ func TestTodayStorePartialSkipKeepsStoreInAnyOrder(t *testing.T) {
 	base := filepath.Join("..", "..", "fixtures", "registry", "today", "http_today-desktop.localhost_0.indexeddb.leveldb")
 	rev := filepath.Join("..", "..", "fixtures", "registry", "today-rev", "http_today-desktop.localhost_0.indexeddb.leveldb")
 	kept, replaced := 0, 0
-	for round := 0; round < 8; round++ {
+	for round := range 8 {
 		tmp := parityEnv(t, nil)
 		root := filepath.Join(tmp, "today")
 		t.Setenv("DEJA_TODAY_ROOT", root)
