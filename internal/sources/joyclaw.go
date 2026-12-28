@@ -36,6 +36,18 @@ import (
 // under OpenClaw's root belongs to openclaw, and under JoyClaw's root belongs
 // to joyclaw. DEJA_JOYCLAW_ROOT replaces the agents root for tests and moved
 // stores.
+//
+// Heartbeat boundary (known, verified 2026-12-29): the shared pi reader strips
+// OpenClaw's gateway heartbeat polls only under the openclaw harness —
+// parsePiShaped sets r.openclaw from the harness name and pi.go's line reader
+// gates skipHeartbeat (openclaw_lineage.go) on it — so a joyclaw session keeps
+// any poll lines verbatim. The real JoyClaw 0.2.1 store holds none: both live
+// transcripts and both sessions.json indexes are free of heartbeat lines, and
+// no message carries a provenance field. The ack shapes skipHeartbeat matches
+// (NO_REPLY since 2026.10, HEARTBEAT_OK since 2026.7) postdate the bundled
+// openclaw 2026.4.15. If a future bundle starts writing polls, extend
+// skipHeartbeat to the joyclaw path; those shapes are pinned by
+// TestOpenClawHeartbeatPollsAreNotTurns and TestOpenClawHeartbeatOKIsNotATurn.
 
 // JoyClawAppDataDir is the Electron userData directory of the app.
 func JoyClawAppDataDir() string {

@@ -103,6 +103,20 @@
 </ul>
 <p><code>session_info.name</code> are source fields the parser does not carry into</p>
 <p><code>model.Session.Title</code>.</p>
+<ul>
+<li><strong>Gateway heartbeat polls are not stripped.</strong> The shared pi reader&#39;s heartbeat</li>
+</ul>
+<p>skipping runs only under the <code>openclaw</code> harness (<code>parsePiShaped</code> sets the</p>
+<p>flag from the harness name, <code>pi.go</code> gates <code>skipHeartbeat</code> on it), so a</p>
+<p>JoyClaw session would keep an <code>[OpenClaw heartbeat poll]</code> turn and its</p>
+<p>silent reply verbatim. Verified against the real store (2026-12-29): neither</p>
+<p>live transcript nor either <code>sessions.json</code> index carries a heartbeat line,</p>
+<p>and no <code>message</code> has a <code>provenance</code> field, so nothing is being dropped today.</p>
+<p>The ack shapes the stripper matches (the <code>NO_REPLY</code> prompt since OpenClaw</p>
+<p>2026.10, the <code>HEARTBEAT_OK</code> prompt since 2026.7) postdate the bundled</p>
+<p>2026.4.15. Should a future bundle start writing polls, extend the skip to the</p>
+<p>JoyClaw path; the shapes are pinned by <code>TestOpenClawHeartbeatPollsAreNotTurns</code></p>
+<p>and <code>TestOpenClawHeartbeatOKIsNotATurn</code>.</p>
 
 <hr>
 <p>deja reads this format and 55 others, and turns what it finds into memory your

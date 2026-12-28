@@ -63,3 +63,15 @@ schema attested by the dci-side JoyClaw audit (`lib/convert/joyclaw.mjs`,
 - **Title index is not consumed.** `sessions.json` `displayName` and
   `session_info.name` are source fields the parser does not carry into
   `model.Session.Title`.
+- **Gateway heartbeat polls are not stripped.** The shared pi reader's heartbeat
+  skipping runs only under the `openclaw` harness (`parsePiShaped` sets the
+  flag from the harness name, `pi.go` gates `skipHeartbeat` on it), so a
+  JoyClaw session would keep an `[OpenClaw heartbeat poll]` turn and its
+  silent reply verbatim. Verified against the real store (2026-12-29): neither
+  live transcript nor either `sessions.json` index carries a heartbeat line,
+  and no `message` has a `provenance` field, so nothing is being dropped today.
+  The ack shapes the stripper matches (the `NO_REPLY` prompt since OpenClaw
+  2026.10, the `HEARTBEAT_OK` prompt since 2026.7) postdate the bundled
+  2026.4.15. Should a future bundle start writing polls, extend the skip to the
+  JoyClaw path; the shapes are pinned by `TestOpenClawHeartbeatPollsAreNotTurns`
+  and `TestOpenClawHeartbeatOKIsNotATurn`.
