@@ -57,6 +57,12 @@ type FileKind struct {
 	Sidecar func(path string) (size, stamp int64)
 	// dbBacked marks SQLite-backed FileKinds for unified WAL/SHM watermarking.
 	dbBacked bool
+	// FullStore marks a kind whose parse reads the whole store behind any one
+	// of its files (an IndexedDB LevelDB directory, say): a change to any file
+	// re-reads and replaces every session the store holds, so the append path
+	// never takes such a file — not even one the index has not seen before,
+	// since parsing it hands back sessions the index already holds.
+	FullStore bool
 	// switched marks a Parse and ParseFrom the read switches wrap.
 	switched bool
 }
@@ -1079,6 +1085,23 @@ func harnessTable() []Harness { //nolint:funlen // one entry per supported harne
 				Match:   FreeHandUnderRoot,
 				Parse:   fullParse(ParseFreeHandSession),
 				Sidecar: besideSidecar("session.json"),
+			}},
+		},
+		{
+			// Today (Today CN desktop) keeps its conversations in a Chromium
+			// IndexedDB LevelDB directory under its Electron userData root
+			// (%APPDATA%\Today CN on Windows, see TodayRoot). A change to
+			// any file in the directory re-reads the store whole: canonical
+			// messages are overwritten and superseded in place, so it is a
+			// full-store rewrite kind and never appended. Last in the table so
+			// the filter's first four names stay the flagship agents.
+			Name: "today", Load: LoadToday, Files: TodayFiles,
+			Kinds: []FileKind{{
+				Name:      "today",
+				Match:     IsTodayLevelDbFile,
+				Parse:     fullParse(ParseTodayFile),
+				ParseFrom: dbParseFrom(ParseTodayFile, ParseTodayFileSince),
+				FullStore: true,
 			}},
 		},
 		{

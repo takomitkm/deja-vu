@@ -38,6 +38,15 @@
       "indexed_sessions": 0
     },
     {
+      "name": "today",
+      "state": "missing",
+      "paths": [
+        "<tmp>/home/.config/Today CN"
+      ],
+      "files": 0,
+      "indexed_sessions": 0
+    },
+    {
       "name": "trae",
       "state": "missing",
       "paths": [

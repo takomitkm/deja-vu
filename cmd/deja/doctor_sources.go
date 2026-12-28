@@ -205,6 +205,7 @@ func collectDoctorSources(dir string) []doctorSourceRow {
 			append(sources.CodeBuddyRoots(), sources.CodeBuddyIDE4Roots()...), sources.CodeBuddyAllFiles, sources.LoadCodeBuddyAll},
 		{"codearts", sources.CodeArtsRoot(), []string{sources.CodeArtsRoot()}, sources.CodeArtsFiles, sources.LoadCodeArts},
 		{"doubao", sources.DoubaoRoot(), []string{sources.DoubaoRoot()}, sources.DoubaoFiles, sources.LoadDoubao},
+		{"today", sources.TodayRoot(), []string{sources.TodayRoot()}, sources.TodayFiles, sources.LoadToday},
 		{"kimi", filepath.Join(sources.KimiRoot(), "sessions"), []string{filepath.Join(sources.KimiRoot(), "sessions")}, sources.KimiSessionFiles, sources.LoadKimi},
 		{"goose", filepath.Join(sources.GooseRoot(), "sessions"), sources.GooseSessionsDirs(), sources.GooseSessionFiles, sources.LoadGoose},
 		{"hermes", sources.HermesProfilesRoot(), []string{sources.HermesProfilesRoot()}, sources.HermesSessionFiles, sources.LoadHermes},
@@ -308,6 +309,17 @@ func collectDoctorSources(dir string) []doctorSourceRow {
 			if it.name == "windsurf" {
 				if reason := sources.SkipReason("windsurf"); reason != "" {
 					problemNote = "\t(" + reason + " — those conversations unavailable)"
+				}
+			}
+			// Today keeps its records in a Chromium IndexedDB store whose V8
+			// value the reader can only partly decode: a record whose stored
+			// value will not parse is skipped and the rest of the store still
+			// indexes. Only the count reaches the row — not the record content
+			// — so a store that lost a record reads as a note here instead of a
+			// shorter history that looks complete (B-fix).
+			if it.name == "today" {
+				if n := sources.TodayUndecodable(); n > 0 {
+					problemNote = "\t(" + doctorCount(n, "record") + " could not be decoded — its content is missing from recall)"
 				}
 			}
 			exclPats := projectExcludePatterns()

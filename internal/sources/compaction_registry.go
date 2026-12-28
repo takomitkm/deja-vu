@@ -637,6 +637,7 @@ var compactionPlanBuilders = map[string]func(id string, safeID bool) compactionS
 	"claude":       compactionPlanClaude,
 	"codearts":     compactionPlanCodeArts,
 	"doubao":       compactionPlanDoubao,
+	"today":        compactionPlanToday,
 	"codex":        compactionPlanCodex,
 	"trae":         compactionPlanTrae,
 	"opencode":     compactionPlanOpencode,
@@ -732,6 +733,12 @@ func compactionPlanCodeArts(id string, safeID bool) compactionSearchPlan {
 func compactionPlanDoubao(_ string, _ bool) compactionSearchPlan {
 	return compactionSearchPlan{
 		walks: []compactionDatedSpec{{dir: DoubaoRoot(), maxDepth: doubaoMaxDepthWalk}},
+	}
+}
+
+func compactionPlanToday(_ string, _ bool) compactionSearchPlan {
+	return compactionSearchPlan{
+		walks: []compactionDatedSpec{{dir: TodayRoot(), maxDepth: todayMaxDepthWalk}},
 	}
 }
 

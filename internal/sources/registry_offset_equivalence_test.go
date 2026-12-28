@@ -66,7 +66,7 @@ func collectNonDBOffsetFileKinds() []FileKind {
 	var out []FileKind
 	for _, h := range allHarnesses() {
 		for _, k := range h.Kinds {
-			if k.ParseFrom == nil || k.IsDBBacked() || k.Name == "hermes-pg" || k.Name == "doubao" {
+			if k.ParseFrom == nil || k.IsDBBacked() || k.Name == "hermes-pg" || k.Name == "doubao" || k.Name == "today" {
 				continue
 			}
 			out = append(out, k)

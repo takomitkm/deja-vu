@@ -77,4 +77,4 @@ MIT
 
 Часть [deja-vu](https://github.com/vshulcz/deja-vu). Лицензия MIT.
 
-<!-- source-sha256: 6e8bf39bc23039fc -->
+<!-- source-sha256: e70d2ea1f704ed44 -->
