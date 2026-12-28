@@ -3,8 +3,11 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -159,4 +162,103 @@ func TestDoctorKnowsLegacyOnlyOfficeAceStore(t *testing.T) {
 		t.Fatalf("test setup: primary data dir %s exists", primary)
 	}
 	assertOfficeAceStoreSeen(t, legacyData)
+}
+
+// officeAceUnreadableProbe writes one readable shard under `data` and a second,
+// shardless directory inside the same data root, then locks that directory. The
+// locked directory is what the row must name: an unreadable secondary root is a
+// store deja silently loses, and only the `roots` column reaches it.
+func officeAceUnreadableProbe(t *testing.T, data string) string {
+	t.Helper()
+	officeaceSyntheticShard(t, data)
+	locked := filepath.Join(data, "zzz-locked")
+	if err := os.MkdirAll(locked, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(locked, 0o000); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := os.Chmod(locked, 0o755); err != nil {
+			t.Errorf("restore mode on %s: %v", locked, err)
+		}
+	})
+	// A run where the mode does not deny reads cannot show the fault, so it
+	// says so instead of passing: asserting on a Note that no permission could
+	// ever have produced is a false green.
+	if _, err := os.ReadDir(locked); !errors.Is(err, fs.ErrPermission) {
+		t.Skipf("reading a 0o000 directory is not denied here (err = %v)", err)
+	}
+	return locked
+}
+
+func officeAceSourcesRow(t *testing.T) (doctorSourceRow, bool) {
+	t.Helper()
+	for _, r := range collectDoctorSources(t.TempDir()) {
+		if r.Name == "officeace" {
+			return r, true
+		}
+	}
+	return doctorSourceRow{}, false
+}
+
+// The store roots in the `roots` column are what doctor's permission walk
+// reads, so a secondary root that refuses to be opened has to surface in the
+// row's note. Reverting that column to the single primary data directory keeps
+// every other OfficeAce assertion green — the sessions count and the store
+// state both come from the file list, and `Location` is overwritten by
+// commonDir — so this is the assertion that pins the multi-root value. Portable
+// and legacy are each exercised because the two secondary roots are added by
+// different candidates in OfficeAceEventRoots.
+func TestDoctorNamesAnUnreadableSecondaryOfficeAceRoot(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("directory permissions do not deny reads here")
+	}
+
+	t.Run("portable-only", func(t *testing.T) {
+		tmp := hermeticEnv(t)
+		t.Setenv("DEJA_OFFICEACE_ROOT", "")
+		t.Setenv("OFFICE_CLAW_DATA_DIR", "")
+		installData := filepath.Join(tmp, "PortableOfficeAce", "data")
+		locked := officeAceUnreadableProbe(t, installData)
+		t.Cleanup(sources.SetOfficeAceInstallDirForTest(func() string { return installData }))
+		if primary := sources.OfficeAceDataDir(); doctorExists(primary) {
+			t.Fatalf("test setup: primary data dir %s exists", primary)
+		}
+
+		row, found := officeAceSourcesRow(t)
+		if !found {
+			t.Fatal("collectDoctorSources has no officeace row")
+		}
+		if !strings.Contains(row.Note, "permission denied on "+locked) {
+			t.Errorf("sources row officeace note = %q, want the denied portable root %s\n%s", row.Note, locked, row.tsvLine)
+		}
+		if row.Sessions != 1 {
+			t.Errorf("sources row officeace sessions = %d, want the readable shard still counted\n%s", row.Sessions, row.tsvLine)
+		}
+	})
+
+	t.Run("legacy-only", func(t *testing.T) {
+		hermeticEnv(t)
+		t.Setenv("DEJA_OFFICEACE_ROOT", "")
+		t.Setenv("OFFICE_CLAW_DATA_DIR", "")
+		t.Cleanup(sources.SetOfficeAceInstallDirForTest(func() string { return "" }))
+		home := os.Getenv("HOME")
+		legacyData := filepath.Join(home, ".office-claw", "data")
+		locked := officeAceUnreadableProbe(t, legacyData)
+		if primary := sources.OfficeAceDataDir(); doctorExists(primary) {
+			t.Fatalf("test setup: primary data dir %s exists", primary)
+		}
+
+		row, found := officeAceSourcesRow(t)
+		if !found {
+			t.Fatal("collectDoctorSources has no officeace row")
+		}
+		if !strings.Contains(row.Note, "permission denied on "+locked) {
+			t.Errorf("sources row officeace note = %q, want the denied legacy root %s\n%s", row.Note, locked, row.tsvLine)
+		}
+		if row.Sessions != 1 {
+			t.Errorf("sources row officeace sessions = %d, want the readable shard still counted\n%s", row.Sessions, row.tsvLine)
+		}
+	})
 }
