@@ -301,25 +301,22 @@ func (r *v8Reader) readDouble() (float64, error) {
 	return v, nil
 }
 
-// readBigInt skips a BigInt's bit-field and units and yields nothing: no
-// Doubao field carries one.
+// readBigInt skips one V8 BigInt. Its wire form is a varint bitfield whose low
+// bit is the sign and whose remaining bits are the byte length of the digits
+// that follow (0n has length 0, a one-word value 8, a three-word value 24). The
+// reader keeps the value as a placeholder — Today and Doubao never use a
+// BigInt's magnitude — but it must consume exactly that many bytes: a value
+// that left its digits in the stream would misalign every field after it.
 func (r *v8Reader) readBigInt() (any, error) {
 	bitfield, err := r.varint()
 	if err != nil {
 		return nil, err
 	}
-	units := bitfield >> 2
-	if units == 0 {
-		units = 1
-	}
-	avail := len(r.buf) - r.pos
-	if avail < 0 || units > uint64(avail) {
+	byteLen, ok := varintLen(bitfield>>1, len(r.buf)-r.pos)
+	if !ok {
 		return nil, errors.New("v8: bigint out of bounds")
 	}
-	r.pos += int(units&0x7fffffffffffffff)/8*8 + 8
-	if r.pos > len(r.buf) {
-		return nil, errors.New("v8: bigint out of bounds")
-	}
+	r.pos += byteLen
 	return "(bigint)", nil
 }
 
@@ -722,14 +719,36 @@ func (r *v8Reader) readString(tag byte) (any, error) {
 }
 
 // deserializeV8 reads one V8 structured serialization stream starting at start.
+// The value has to reach the end of buf or leave only the format's zero
+// padding there: a decode that stops short with real bytes behind it saw a
+// prefix of a longer stream, not the record's value, and accepting it would
+// hand back whatever the first bytes happened to spell.
 func deserializeV8(buf []byte, start int) (any, error) {
 	r := &v8Reader{buf: buf, pos: start}
-	return r.readValue()
+	v, err := r.readValue()
+	if err != nil {
+		return nil, err
+	}
+	if !v8TrailingPadding(buf[r.pos:]) {
+		return nil, errors.New("v8: trailing bytes after value")
+	}
+	return v, nil
+}
+
+// v8TrailingPadding reports whether rest is only the stream's zero padding
+// (v8TagPadding), which a value may leave behind in a padded buffer.
+func v8TrailingPadding(rest []byte) bool {
+	for _, b := range rest {
+		if b != v8TagPadding {
+			return false
+		}
+	}
+	return true
 }
 
 // decodeIDBValue turns one stored value into a Go value, trying the SSV
 // payload offset first and then byte offsets 0..7: old writers omit the
-// header. ok is false only when nothing decoded.
+// header. ok is false only when no candidate decodes the whole body.
 func decodeIDBValue(value []byte) (any, bool) {
 	body, ok := unwrapIDBValue(value)
 	if !ok {

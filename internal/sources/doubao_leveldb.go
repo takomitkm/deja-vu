@@ -203,6 +203,11 @@ func readVarint(b []byte, pos int) (uint64, int, error) {
 		}
 		c := b[pos]
 		pos++
+		// The tenth byte carries bit 63 alone: a payload above 1 would be
+		// shifted past the word and wrap into a smaller value.
+		if shift == 63 && c&0x7f > 1 {
+			return 0, pos, errors.New("varint overflows uint64")
+		}
 		result |= uint64(c&0x7f) << shift
 		if c < 0x80 {
 			return result, pos, nil

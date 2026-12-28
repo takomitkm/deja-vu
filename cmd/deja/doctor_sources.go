@@ -311,6 +311,17 @@ func collectDoctorSources(dir string) []doctorSourceRow {
 					problemNote = "\t(" + reason + " — those conversations unavailable)"
 				}
 			}
+			// Today keeps its records in a Chromium IndexedDB store whose V8
+			// value the reader can only partly decode: a record whose stored
+			// value will not parse is skipped and the rest of the store still
+			// indexes. Only the count reaches the row — not the record content
+			// — so a store that lost a record reads as a note here instead of a
+			// shorter history that looks complete (B-fix).
+			if it.name == "today" {
+				if n := sources.TodayUndecodable(); n > 0 {
+					problemNote = "\t(" + doctorCount(n, "record") + " could not be decoded — its content is missing from recall)"
+				}
+			}
 			exclPats := projectExcludePatterns()
 			note := problemNote
 			if exclPats > 0 {

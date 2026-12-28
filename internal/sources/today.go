@@ -189,6 +189,10 @@ type todayStats struct {
 	malformedRecords   int
 	duplicateOrders    int
 	unknownPartTypes   int
+	// undecodable is how many stored records the V8 reader could not decode
+	// at all. It is the count readIndexedDb handed back, kept here so the
+	// doctor row can name how much of a store stayed out of reach.
+	undecodable int
 }
 
 // todayMessage is one canonicalMessages record after value-shape extraction.
@@ -720,7 +724,8 @@ func todayLastDatedMessage(msgs []model.Message) time.Time {
 // other store-level readers treat a directory mid-write.
 func parseTodayStore(dir string) ([]model.Session, todayStats) {
 	stats := todayStats{partTypes: map[string]int{}, toolCalls: map[string]int{}}
-	records, _, _ := readIndexedDb(dir)
+	records, undecodable, _ := readIndexedDb(dir)
+	stats.undecodable = undecodable
 	ss := todaySessions(records, dir, &stats)
 	return ss, stats
 }
@@ -729,6 +734,19 @@ func parseTodayStore(dir string) ([]model.Session, todayStats) {
 func ParseTodayDir(dir string) ([]model.Session, error) {
 	ss, _ := parseTodayStore(dir)
 	return ss, nil
+}
+
+// TodayUndecodable counts the Today data records whose stored value could not
+// be decoded. The session reader skips such a record and still yields every
+// conversation it holds; the count is what lets doctor name how much of a
+// store stayed out of reach.
+func TodayUndecodable() int {
+	n := 0
+	for _, dir := range TodayIndexedDbDirs() {
+		_, undecodable, _ := readIndexedDb(dir)
+		n += undecodable
+	}
+	return n
 }
 
 // ParseTodayFile parses the database a LevelDB file belongs to. The walk

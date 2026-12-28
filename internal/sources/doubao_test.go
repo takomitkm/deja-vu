@@ -786,7 +786,8 @@ func TestDoubaoV8UTF8String(t *testing.T) {
 
 func TestDoubaoV8StringObjectBackref(t *testing.T) {
 	strObj := append([]byte{v8TagStringObject}, encodeV8OneByteString("doubao")...)
-	bigObj := []byte{v8TagBigIntObject, 0x02, 1, 0, 0, 0, 0, 0, 0, 0}
+	// A one-word BigInt: bitfield (8 << 1) | sign = 0x10, then 8 digit bytes.
+	bigObj := []byte{v8TagBigIntObject, 0x10, 1, 0, 0, 0, 0, 0, 0, 0}
 	refStr := append([]byte{v8TagObjectRef}, uvarint(1)...)
 	refBig := append([]byte{v8TagObjectRef}, uvarint(2)...)
 	stream := vobj(
@@ -808,6 +809,129 @@ func TestDoubaoV8StringObjectBackref(t *testing.T) {
 	}
 	if b, _ := v8StringAt(obj, "refBig"); b != "(bigint)" {
 		t.Fatalf("refBig = %q, want %q", b, "(bigint)")
+	}
+}
+
+// TestDoubaoVarintRejectsOverflowTenBytes pins the tenth-byte guard in
+// readVarint: a varint whose last byte carries more than bit 63 wraps in the
+// naive accumulator (0x80 8x + 0x02 gives (2<<63) = 0) and the reader would
+// hand back a small length for a huge declared one. Every call site narrows
+// the length against the bytes in hand, so a wrapped value silently accepts
+// a short slice where the frame intended more — sstBlockEntries reads
+// non_shared/value_length straight out of a crafted SSTable — which leveldb
+// #1348 turned into a 2 GiB out-of-bounds read upstream.
+func TestDoubaoVarintRejectsOverflowTenBytes(t *testing.T) {
+	// (payload=2) at shift 63 → 2 << 63 wraps to 0. The old code returned
+	// (0, ...) with no error; the guard rejects it now.
+	overflow := []byte{0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x02}
+	if _, _, err := readVarint(overflow, 0); err == nil {
+		t.Fatal("readVarint accepted a tenth byte with a payload above 1")
+	}
+	// (payload=1) at shift 63 = 1<<63: legitimate, still accepted.
+	topBit := []byte{0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x01}
+	v, pos, err := readVarint(topBit, 0)
+	if err != nil || pos != len(topBit) || v != 1<<63 {
+		t.Fatalf("readVarint(1<<63) = (%d, %d, %v), want (9223372036854775808, %d, nil)", v, pos, err, len(topBit))
+	}
+	// Payload 0 at shift 63 is the same as stopping one byte earlier: the
+	// tenth byte is a terminator, so 0x00 must still decode (to 0).
+	zeroTenth := []byte{0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x00}
+	if v, _, err := readVarint(zeroTenth, 0); err != nil || v != 0 {
+		t.Fatalf("readVarint(non-canonical zero) = (%d, %v), want (0, nil)", v, err)
+	}
+	// The eleventh byte stays the "varint too long" path — unchanged.
+	eleven := append(overflow, 0x01)
+	if _, _, err := readVarint(eleven, 0); err == nil {
+		t.Fatal("readVarint accepted a run past ten bytes")
+	}
+}
+
+// TestDoubaoV8BigIntConsumesItsDigits pins the BigInt wire reader against the
+// real V8 format (ValueSerializer: the varint bitfield is
+// (byteLength << 1) | sign, followed by exactly byteLength digit bytes — 0 for
+// 0n, 8 for a one-word magnitude, 24 for one that needs three words). The old
+// reader took bitfield>>2 and always added 8 bytes, so a legitimate 24-byte
+// value left 8 bytes to be parsed as the next field and 0n swallowed a
+// neighbour's tag. Each case here puts a real BigInt in front of a sibling
+// field inside an object: reading that field back is the proof the reader
+// consumed exactly the digits and nothing more.
+func TestDoubaoV8BigIntConsumesItsDigits(t *testing.T) {
+	cases := []struct {
+		name  string
+		bytes []byte
+	}{
+		// 0n: bitfield 0x00 (byteLength 0, sign 0), no digit bytes.
+		{"zero", []byte{v8TagBigInt, 0x00}},
+		// 1n on a 64-bit build: bitfield 0x10 (byteLength 8), 8 bytes.
+		{"one-word", []byte{v8TagBigInt, 0x10, 1, 0, 0, 0, 0, 0, 0, 0}},
+		// -1n: bitfield 0x11 (byteLength 8, sign 1), 8 bytes.
+		{"negative", []byte{v8TagBigInt, 0x11, 1, 0, 0, 0, 0, 0, 0, 0}},
+		// 1n << 128n: bitfield 0x30 (byteLength 24), 24 bytes.
+		{"three-word", append([]byte{v8TagBigInt, 0x30}, make([]byte, 24)...)},
+		// The object wrapper takes the same payload.
+		{"boxed", append([]byte{v8TagBigIntObject, 0x10}, make([]byte, 8)...)},
+	}
+	for _, tc := range cases {
+		stream := vobj(
+			vk("bi", tc.bytes),
+			vk("after", encodeV8OneByteString("after")),
+		)
+		got, err := deserializeV8(stream, 0)
+		if err != nil {
+			t.Fatalf("%s: deserializeV8 = %v, want the digits consumed and the sibling read", tc.name, err)
+		}
+		obj, ok := v8AsObj(got)
+		if !ok {
+			t.Fatalf("%s: decoded = %T, want *v8Obj", tc.name, got)
+		}
+		// The BigInt value itself is a placeholder; what matters is that the
+		// reader stopped at the end of its digits so the next field decoded.
+		if s, _ := v8StringAt(obj, "after"); s != "after" {
+			t.Fatalf("%s: after = %q, want \"after\" — the reader did not stop at the digits", tc.name, s)
+		}
+	}
+
+	// A byteLength past the buffer is the frame's lie, not the reader's: it
+	// must error rather than clamp, because the bytes are not there to skip.
+	truncated := []byte{v8TagBigInt, 0x30, 1, 2, 3}
+	if _, err := deserializeV8(truncated, 0); err == nil {
+		t.Fatal("readBigInt accepted a declared length past the buffer")
+	}
+}
+
+// TestDoubaoV8RejectsTrailingBytes pins the consumer-side check B3 added: a
+// stream that ends before its buffer, with bytes that are not padding, decoded
+// a prefix of something longer and handing it back invents a value the writer
+// did not store. Zero padding after a value is the format's own, so it stays
+// accepted — real Today frames end that way inside a padded buffer.
+func TestDoubaoV8RejectsTrailingBytes(t *testing.T) {
+	value := encodeV8OneByteString("ok")
+	trailing := append(append([]byte{}, value...), 0x41) // 0x41 is BeginDense, not padding
+	if _, err := deserializeV8(trailing, 0); err == nil {
+		t.Fatal("deserializeV8 accepted a stream with a non-padding byte after the value")
+	}
+	padded := append(append([]byte{}, value...), 0x00, 0x00, 0x00)
+	got, err := deserializeV8(padded, 0)
+	if err != nil {
+		t.Fatalf("deserializeV8 rejected zero padding after the value: %v", err)
+	}
+	if s, _ := v8AsString(got); s != "ok" {
+		t.Fatalf("decoded = %q, want %q", s, "ok")
+	}
+	// The candidate walk in decodeIDBValue must land on the offset that
+	// consumes the body, not an earlier one that stops inside it: here the SSV
+	// header names offset 15 and the value ends at 15+len(value), while offset
+	// 0 would read FF/01/FE as padding+tags and stop short.
+	full := encodeSSV(value)
+	if _, ok := decodeIDBValue(full); !ok {
+		t.Fatalf("decodeIDBValue rejected a well-formed SSV frame: %x", full)
+	}
+	// An SSV frame whose V8 body is followed by junk is not a value: the
+	// header offset must not be rescued by a fallback offset that decodes
+	// less of the buffer.
+	junk := append(append([]byte{}, full...), 0x41, 0x41)
+	if v, ok := decodeIDBValue(junk); ok {
+		t.Fatalf("decodeIDBValue accepted an SSV frame with trailing junk: %v", v)
 	}
 }
 
@@ -876,7 +1000,7 @@ func TestDoubaoV8TypesAndContainers(t *testing.T) {
 		vk("u32", []byte{v8TagUint32, 99}),
 		vk("numObj", append([]byte{v8TagNumberObject}, leBytesFloat(3.5)...)),
 		vk("dt", append([]byte{v8TagDate}, leBytesFloat(1792575407000)...)),
-		vk("bi", []byte{v8TagBigInt, 0x00, 0, 0, 0, 0, 0, 0, 0, 0}),
+		vk("bi", []byte{v8TagBigInt, 0x10, 1, 0, 0, 0, 0, 0, 0, 0}),
 		vk("tb", paddedTwoByte),
 		vk("sp", sparse),
 		vk("mp", v8Map),
@@ -933,7 +1057,7 @@ func TestDoubaoV8TypesAndContainers(t *testing.T) {
 		{v8TagArrayBuffer, 0x10, 0x01},
 		{v8TagError, v8TagErrorMessage},
 		{v8TagObjectRef, 0x05},
-		{v8TagBigInt, 0x00, 0x01, 0x02},
+		{v8TagBigInt, 0x10, 0x01, 0x02},
 		{0xee},
 		{},
 	}

@@ -952,3 +952,50 @@ func TestTodayTombstoneDoesNotResurrectMessage(t *testing.T) {
 		t.Fatalf("SST tombstone resurrected %d sessions, err=%v", len(ss), err)
 	}
 }
+
+// TestTodayUndecodableIsCountedForDiagnostics pins B4: a stored record whose V8
+// value the reader cannot decode is skipped, the rest of the store still
+// indexes, and the count reaches the diagnostics so doctor can name how much
+// stayed out of reach rather than reading a shorter history as none written.
+// The blob-spill wrapper (FF 11 01) is a real IndexedDB form whose value lives
+// in a side file deja does not read — a guaranteed undecodable record.
+func TestTodayUndecodableIsCountedForDiagnostics(t *testing.T) {
+	good := todayMessageValue("m-ok", "conv-ok", "user", "c-1", 1, 1792575407000, 1792575407000, true,
+		todayTextPart("synthetic readable message"))
+	// A live put whose value is the spilled-blob wrapper: unwrapIDBValue
+	// rejects it, so no version decodes.
+	spilled := []byte{0xff, 0x11, 0x01}
+	entries := []sstEntry{
+		{userKey: idbTestStringKey("m-ok"), seq: 1, value: encodeSSV(good)},
+		{userKey: idbTestStringKey("m-spilled"), seq: 2, value: spilled},
+	}
+	root := todayStore(t, entries, nil, false)
+	t.Setenv("DEJA_TODAY_ROOT", filepath.Join(root, todayAppDir))
+	dir := filepath.Dir(todayFile(root))
+
+	records, undecodable, _ := readIndexedDb(dir)
+	if undecodable != 1 {
+		t.Fatalf("readIndexedDb undecodable = %d, want 1; records=%d", undecodable, len(records))
+	}
+	// The readable conversation still yields its session.
+	ss, err := ParseTodayFile(todayFile(root))
+	if err != nil || len(ss) != 1 {
+		t.Fatalf("ParseTodayFile = %d sessions, err=%v; want the readable one", len(ss), err)
+	}
+	// parseTodayStore folds the same count into the stats it hands the loader.
+	_, stats := parseTodayStore(dir)
+	if stats.undecodable != 1 {
+		t.Fatalf("stats.undecodable = %d, want 1", stats.undecodable)
+	}
+	// TodayUndecodable is the exported diagnostic the doctor row reads.
+	if got := TodayUndecodable(); got != 1 {
+		t.Fatalf("TodayUndecodable() = %d, want 1", got)
+	}
+
+	// A store whose records all decode reports none undecodable.
+	cleanRoot := todayStore(t, []sstEntry{{userKey: idbTestStringKey("m-ok"), seq: 1, value: encodeSSV(good)}}, nil, false)
+	t.Setenv("DEJA_TODAY_ROOT", filepath.Join(cleanRoot, todayAppDir))
+	if got := TodayUndecodable(); got != 0 {
+		t.Fatalf("TodayUndecodable() on a healthy store = %d, want 0", got)
+	}
+}

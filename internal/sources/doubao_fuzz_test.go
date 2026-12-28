@@ -17,7 +17,7 @@ func doubaoV8Seeds() [][]byte {
 	utf8String = append(utf8String, "你好，豆包"...)
 
 	strObj := append([]byte{v8TagStringObject}, encodeV8OneByteString("doubao")...)
-	bigObj := []byte{v8TagBigIntObject, 0x02, 1, 0, 0, 0, 0, 0, 0, 0}
+	bigObj := []byte{v8TagBigIntObject, 0x10, 1, 0, 0, 0, 0, 0, 0, 0}
 	refStr := append([]byte{v8TagObjectRef}, uvarint(1)...)
 	refBig := append([]byte{v8TagObjectRef}, uvarint(2)...)
 
@@ -70,7 +70,7 @@ func doubaoV8Seeds() [][]byte {
 		vk("u32", []byte{v8TagUint32, 99}),
 		vk("numObj", append([]byte{v8TagNumberObject}, leBytesFloat(3.5)...)),
 		vk("dt", append([]byte{v8TagDate}, leBytesFloat(1792575407000)...)),
-		vk("bi", []byte{v8TagBigInt, 0x00, 0, 0, 0, 0, 0, 0, 0, 0}),
+		vk("bi", []byte{v8TagBigInt, 0x10, 1, 0, 0, 0, 0, 0, 0, 0}),
 		vk("tb", []byte{v8TagTwoByteString, v8TagPadding, 0x04, 0x46, 0x8c, 0x05, 0x53}),
 		vk("sp", sparse),
 		vk("mp", v8Map),
