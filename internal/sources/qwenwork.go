@@ -199,10 +199,7 @@ func parseQwenWorkFileFromOffset(path string, offset int64) ([]model.Session, er
 // transcript is not read whole on every append.
 func qwenWorkHeaderMeta(path string, offset int64) (project, cwd string) {
 	const headerCap = 256 << 10
-	readLen := offset
-	if readLen > headerCap {
-		readLen = headerCap
-	}
+	readLen := min(offset, headerCap)
 	if readLen <= 0 {
 		return "", ""
 	}
@@ -450,7 +447,7 @@ func qwenWorkInternalDir(dir string) bool {
 	}
 	for _, root := range qwenWorkDefaultRoots() {
 		name := filepath.Base(root)
-		for _, part := range strings.Split(filepath.ToSlash(p), "/") {
+		for part := range strings.SplitSeq(filepath.ToSlash(p), "/") {
 			if strings.EqualFold(part, name) {
 				return true
 			}
