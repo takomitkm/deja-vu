@@ -37,10 +37,12 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/vshulcz/deja-vu/internal/model"
@@ -53,6 +55,12 @@ const (
 	officeAceDBFile     = "storage.sqlite"
 	officeAceEnvDataDir = "OFFICE_CLAW_DATA_DIR"
 	officeAceEnvRoot    = "DEJA_OFFICEACE_ROOT"
+	// officeAceEnvelopeType is the one envelope type the shard protocol
+	// writes; anything else is a document of another kind deja does not read.
+	officeAceEnvelopeType = "conversation.event"
+	// officeAceProtocolVersion is the envelope version this reader was
+	// measured against.
+	officeAceProtocolVersion = 1
 )
 
 // officeAceInstallDir resolves the data directory of a portable Windows
@@ -60,7 +68,26 @@ const (
 // storage.sqlite) from the location the app records at install time. It is
 // indirected so a test can say a portable install is present (or absent)
 // without touching the real registry; off Windows it answers "".
-var officeAceInstallDir = readOfficeAceInstallDirRegistry
+//
+// The platform probe is memoised for the process: OfficeAceEventRoots runs for
+// every file the registry's Match tests, and uncached each of those opened the
+// registry key and read two values. Replacing officeAceInstallDir with a plain
+// function (SetOfficeAceInstallDirForTest does, as the openclaw gateway probe's
+// tests do) bypasses the memo; ResetOfficeAceInstallDirCacheForTest re-arms it.
+var officeAceInstallDir = officeAceInstallDirMemo()
+
+// officeAceInstallDirProbe is the uncached platform lookup.
+var officeAceInstallDirProbe = readOfficeAceInstallDirRegistry
+
+// officeAceInstallDirMemo returns the probe's answer once per process: the
+// install directory cannot change inside one run.
+func officeAceInstallDirMemo() func() string {
+	return sync.OnceValue(func() string { return officeAceInstallDirProbe() })
+}
+
+// ResetOfficeAceInstallDirCacheForTest re-arms the memoised lookup, for tests
+// that count probe calls or need a fresh answer.
+func ResetOfficeAceInstallDirCacheForTest() { officeAceInstallDir = officeAceInstallDirMemo() }
 
 // SetOfficeAceInstallDirForTest replaces the portable-install lookup and
 // returns a function restoring the previous answer. Exported for the callees
@@ -152,6 +179,59 @@ func OfficeAceDataDir() string {
 	return filepath.Join(Home(), ".office-claw", "runtime", "data")
 }
 
+// officeAceResolvedPath is p with symlinks and junctions resolved when the
+// filesystem can name the target; a path that cannot be resolved (not created
+// yet, say) keeps its cleaned spelling.
+func officeAceResolvedPath(p string) string {
+	clean := filepath.Clean(p)
+	if resolved, err := filepath.EvalSymlinks(clean); err == nil && resolved != "" {
+		return filepath.Clean(resolved)
+	}
+	return clean
+}
+
+// officeAceRootKey is the identity two OfficeAce paths are compared by. On
+// Windows the filesystem is case-insensitive and a junction names its target,
+// so C:\X, c:\x and a junction beside them are one directory; everywhere the
+// symlink target is resolved and case stays significant, as the filesystem
+// there is (POSIX /Store and /store are two directories).
+func officeAceRootKey(p string) string { return officeAceRootKeyFor(runtime.GOOS, p) }
+
+// officeAceRootKeyFor answers officeAceRootKey for an explicit host OS, so
+// the Windows case fold is testable from a POSIX runner.
+func officeAceRootKeyFor(goos, p string) string {
+	key := officeAceResolvedPath(p)
+	if goos == "windows" {
+		return strings.ToLower(slashed(key))
+	}
+	return key
+}
+
+// officeAceRelUnder is filepath.Rel(root, p) when p sits below root, and
+// "" otherwise. The same p spelled through another name for root (a junction
+// or symlink, or another case on Windows) is resolved and asked again, so the
+// fast lexical answer costs no syscall for the paths a walk hands back.
+func officeAceRelUnder(cleanRoot, p string) (string, bool) {
+	if rel, ok := officeAceRelClean(cleanRoot, filepath.Clean(p)); ok {
+		return rel, true
+	}
+	resolvedRoot := officeAceResolvedPath(cleanRoot)
+	resolvedP := officeAceResolvedPath(p)
+	if resolvedRoot == cleanRoot && resolvedP == filepath.Clean(p) {
+		return "", false
+	}
+	return officeAceRelClean(resolvedRoot, resolvedP)
+}
+
+func officeAceRelClean(root, p string) (string, bool) {
+	rel, err := filepath.Rel(root, p)
+	if err != nil || rel == "." || rel == ".." ||
+		strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return "", false
+	}
+	return rel, true
+}
+
 // OfficeAceEventRoots lists every conversation-events root to discover,
 // primary first. An explicit root override (either env var) is the whole
 // answer; otherwise the primary default root is followed by the legacy
@@ -164,14 +244,15 @@ func OfficeAceEventRoots() []string {
 		return []string{primary}
 	}
 	out := []string{primary}
-	seen := map[string]bool{filepath.Clean(primary): true}
+	seen := map[string]bool{officeAceRootKey(primary): true}
 	addDir := func(cand string) {
 		clean := filepath.Clean(cand)
-		if seen[clean] {
+		key := officeAceRootKey(clean)
+		if seen[key] {
 			return
 		}
 		if fi, err := os.Stat(clean); err == nil && fi.IsDir() {
-			seen[clean] = true
+			seen[key] = true
 			out = append(out, clean)
 		}
 	}
@@ -205,6 +286,25 @@ func OfficeAceEventFiles() []string {
 	return out
 }
 
+// OfficeAceSidecarFiles lists the store's own bookkeeping beside the event
+// shards — each thread's thread.json (the metadata the reader reads), the
+// SQLite databases and their -wal/-shm companions, and the app's migration
+// cutover files — so doctor places them rather than counting them as
+// transcripts deja could not read.
+func OfficeAceSidecarFiles() []string {
+	shards := map[string]bool{}
+	for _, p := range OfficeAceEventFiles() {
+		shards[filepath.Clean(p)] = true
+	}
+	var out []string
+	for _, dir := range OfficeAceStoreDirs() {
+		out = append(out, walkFiles(dir, func(p string) bool {
+			return !shards[filepath.Clean(p)]
+		})...)
+	}
+	return out
+}
+
 func officeAceShardSpan(base string) (int64, bool) {
 	loStr, hiStr, ok := strings.Cut(base, "-")
 	if !ok || loStr == "" || hiStr == "" {
@@ -232,18 +332,20 @@ func isOfficeAceShard(base string) bool {
 // <root>/<thread>/<lo>-<hi>.json, the depth-2 walk compactionPlanOfficeAce
 // mirrors. A file directly in the root names no thread, and a deeper scratch
 // tree names the wrong one — every reader folds a shard into its whole parent
-// directory, so both would parse the wrong store.
+// directory, so both would parse the wrong store. Another spelling of the
+// same directory (a junction or symlink on the way, or another case on
+// Windows) names the same thread and is recognised too.
 func officeAceThreadDirUnder(root, p string) string {
-	rel, err := filepath.Rel(filepath.Clean(root), filepath.Clean(p))
-	if err != nil || rel == "." || rel == ".." ||
-		strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+	cleanRoot := filepath.Clean(root)
+	rel, ok := officeAceRelUnder(cleanRoot, p)
+	if !ok {
 		return ""
 	}
 	parts := strings.Split(rel, string(filepath.Separator))
 	if len(parts) != 2 || parts[0] == "" || parts[0] == "." {
 		return ""
 	}
-	return filepath.Join(filepath.Clean(root), parts[0])
+	return filepath.Join(cleanRoot, parts[0])
 }
 
 // IsOfficeAceEventFile reports whether p is an OfficeAce event shard under a
@@ -275,10 +377,11 @@ func OfficeAceStoreDirs() []string {
 	seen := make(map[string]bool, len(roots))
 	for _, root := range roots {
 		dir := filepath.Clean(filepath.Dir(root))
-		if seen[dir] {
+		key := officeAceRootKey(dir)
+		if seen[key] {
 			continue
 		}
-		seen[dir] = true
+		seen[key] = true
 		out = append(out, dir)
 	}
 	return out
@@ -291,10 +394,11 @@ func OfficeAceDBs() []string {
 	seen := map[string]bool{}
 	for _, root := range OfficeAceEventRoots() {
 		db := filepath.Clean(filepath.Join(filepath.Dir(root), officeAceDBFile))
-		if seen[db] {
+		key := officeAceRootKey(db)
+		if seen[key] {
 			continue
 		}
-		seen[db] = true
+		seen[key] = true
 		out = append(out, db)
 	}
 	return out
@@ -306,8 +410,13 @@ func IsOfficeAceDB(p string) bool {
 	if p == "" {
 		return false
 	}
-	clean := filepath.Clean(p)
-	return slices.Contains(OfficeAceDBs(), clean)
+	key := officeAceRootKey(p)
+	for _, db := range OfficeAceDBs() {
+		if officeAceRootKey(db) == key {
+			return true
+		}
+	}
+	return false
 }
 
 // officeAceDBForDir returns the storage.sqlite beside the conversation-events
@@ -404,10 +513,14 @@ func LoadOfficeAce() []model.Session {
 	files := append([]string(nil), OfficeAceEventFiles()...)
 	slices.Sort(files)
 	one := make([]string, 0, len(files))
+	seen := make(map[string]bool, len(files))
 	for _, f := range files {
-		if dir := filepath.Dir(f); len(one) == 0 || filepath.Dir(one[len(one)-1]) != dir {
-			one = append(one, f)
+		key := officeAceRootKey(filepath.Dir(f))
+		if seen[key] {
+			continue
 		}
+		seen[key] = true
+		one = append(one, f)
 	}
 	return parseFiles(one, ParseOfficeAceShard)
 }
@@ -417,6 +530,41 @@ func LoadOfficeAce() []model.Session {
 // order, so a single shard is always folded into every other shard beside it.
 func ParseOfficeAceShard(path string) ([]model.Session, error) {
 	return parseOfficeAceDir(filepath.Dir(path))
+}
+
+// officeAceEnvelopeReject says why an event cannot be folded into the thread
+// whose directory holds it, or "" when it can. The shard protocol stamps every
+// conversation event with type "conversation.event", protocolVersion 1 and the
+// thread's own threadId (the directory name is sha256(threadId)), so an
+// element naming another document type, an unknown protocol version or another
+// thread belongs to a different conversation: it is skipped and counted (see
+// diagUnusableRecord) the way a malformed line of another reader is, never an
+// error — one stray element must not cost the thread its messages. An empty
+// field has nothing to contradict and is accepted, so a partial or synthetic
+// shard without the envelope fields still parses.
+func officeAceEnvelopeReject(ev officeAceEnvelope, threadID string) string {
+	if ev.Type != "" && ev.Type != officeAceEnvelopeType {
+		return "unknown envelope type"
+	}
+	if ev.ProtocolVersion != 0 && ev.ProtocolVersion != officeAceProtocolVersion {
+		return "unsupported protocolVersion"
+	}
+	if threadID != "" && ev.ThreadID != "" && ev.ThreadID != threadID {
+		return "threadId does not match thread.json"
+	}
+	return ""
+}
+
+// officeAceEventRecordID names a skipped event for the ingest diagnostics: its
+// eventId when the writer stamped one, else its sequence number.
+func officeAceEventRecordID(ev officeAceEnvelope) string {
+	if ev.EventID != "" {
+		return ev.EventID
+	}
+	if ev.Seq > 0 {
+		return "seq-" + strconv.FormatInt(ev.Seq, 10)
+	}
+	return "event"
 }
 
 func parseOfficeAceDir(dir string) ([]model.Session, error) {
@@ -438,6 +586,7 @@ func parseOfficeAceDir(dir string) ([]model.Session, error) {
 		}
 		return shards[i] < shards[j]
 	})
+	threadID := officeAceThreadID(dir)
 	var events []officeAceEnvelope
 	for _, shard := range shards {
 		raw, rerr := os.ReadFile(shard)
@@ -451,7 +600,13 @@ func parseOfficeAceDir(dir string) ([]model.Session, error) {
 		if json.Unmarshal(raw, &batch) != nil {
 			continue
 		}
-		events = append(events, batch...)
+		for _, ev := range batch {
+			if reason := officeAceEnvelopeReject(ev, threadID); reason != "" {
+				diagUnusableRecord(shard, officeAceEventRecordID(ev), "officeace: "+reason)
+				continue
+			}
+			events = append(events, ev)
+		}
 	}
 	if len(events) == 0 {
 		return nil, nil

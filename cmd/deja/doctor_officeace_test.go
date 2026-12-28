@@ -262,3 +262,35 @@ func TestDoctorNamesAnUnreadableSecondaryOfficeAceRoot(t *testing.T) {
 		}
 	})
 }
+
+// The store's own bookkeeping beside the shards — each thread's thread.json
+// and the app's cutover files — is placed as sidecars, so doctor's row does
+// not report files deja reads correctly as transcripts it could not read.
+func TestDoctorPlacesOfficeAceSidecars(t *testing.T) {
+	hermeticEnv(t)
+	t.Setenv("DEJA_OFFICEACE_ROOT", "")
+	t.Setenv("OFFICE_CLAW_DATA_DIR", "")
+	t.Cleanup(sources.SetOfficeAceInstallDirForTest(func() string { return "" }))
+	data := filepath.Join(os.Getenv("HOME"), ".office-claw", "runtime", "data")
+	officeaceSyntheticShard(t, data)
+	threadDir := filepath.Join(data, "conversation-events", "synthetic-thread-hash")
+	if err := os.WriteFile(filepath.Join(threadDir, "thread.json"),
+		[]byte(`{"threadId":"thread_officeace_synthetic"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(data, "redis-cutover"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(data, "redis-cutover", "manifest.json"), []byte(`{}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	doctorHarnesses(&out, t.TempDir())
+	row := harnessRow(t, out.String(), "officeace")
+	if !strings.Contains(row, "found") {
+		t.Errorf("doctor row = %q, want found", row)
+	}
+	if strings.Contains(row, "not recognised") {
+		t.Errorf("doctor row = %q, want the thread.json and cutover files placed as sidecars", row)
+	}
+}

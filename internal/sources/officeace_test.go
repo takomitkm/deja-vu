@@ -50,6 +50,13 @@ func officeaceEvent(seq int64, ts int64, turn, kind string, payload map[string]a
 	}
 }
 
+// officeaceEventOfThread returns ev stamped with threadID, so a fixture whose
+// thread.json names a specific thread stays consistent with its envelope.
+func officeaceEventOfThread(threadID string, ev officeAceEnvelope) officeAceEnvelope {
+	ev.ThreadID = threadID
+	return ev
+}
+
 func officeaceWriteShard(t *testing.T, dir, base string, events ...officeAceEnvelope) string {
 	t.Helper()
 	raw, err := json.Marshal(events)
@@ -198,7 +205,7 @@ func TestOfficeAceLoadDedupesTwoShardThread(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(dir, officeAceThreadFile),
-		[]byte(`{"threadId":"thread_officeace_two_shard"}`), 0o600); err != nil {
+		[]byte(`{"threadId":"thread_officeace_synthetic"}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	officeaceWriteShard(t, dir, "1-2.json",
@@ -334,8 +341,10 @@ func TestOfficeAceSQLiteMetadataAndDiscovery(t *testing.T) {
 		t.Fatal(err)
 	}
 	shard := officeaceWriteShard(t, dir, "1-2.json",
-		officeaceEvent(1, 1790000001000, "turn-1", "turn.started", map[string]any{"content": "synthetic question"}),
-		officeaceEvent(2, 1790000002000, "turn-1", "agent.message", map[string]any{"type": "text", "content": "synthetic answer"}),
+		officeaceEventOfThread("thread_registry_officeace_001",
+			officeaceEvent(1, 1790000001000, "turn-1", "turn.started", map[string]any{"content": "synthetic question"})),
+		officeaceEventOfThread("thread_registry_officeace_001",
+			officeaceEvent(2, 1790000002000, "turn-1", "agent.message", map[string]any{"type": "text", "content": "synthetic answer"})),
 	)
 	if !IsOfficeAceEventFile(shard) {
 		t.Fatal("IsOfficeAceEventFile rejected its own shard")
@@ -518,8 +527,10 @@ func TestOfficeAceMetadataBesideEachRoot(t *testing.T) {
 		t.Fatal(err)
 	}
 	shard := officeaceWriteShard(t, legacyDir, "1-2.json",
-		officeaceEvent(1, 1790000001000, "turn-1", "turn.started", map[string]any{"content": "synthetic question"}),
-		officeaceEvent(2, 1790000002000, "turn-1", "agent.message", map[string]any{"type": "text", "content": "synthetic answer"}),
+		officeaceEventOfThread("thread_registry_officeace_001",
+			officeaceEvent(1, 1790000001000, "turn-1", "turn.started", map[string]any{"content": "synthetic question"})),
+		officeaceEventOfThread("thread_registry_officeace_001",
+			officeaceEvent(2, 1790000002000, "turn-1", "agent.message", map[string]any{"type": "text", "content": "synthetic answer"})),
 	)
 	legacyDB := filepath.Join(legacyData, officeAceDBFile)
 	if !IsOfficeAceDB(OfficeAceDB()) {
@@ -573,8 +584,10 @@ func TestOfficeAcePortableInstallDiscovery(t *testing.T) {
 		t.Fatal(err)
 	}
 	shard := officeaceWriteShard(t, dir, "1-2.json",
-		officeaceEvent(1, 1790000001000, "turn-1", "turn.started", map[string]any{"content": "install question"}),
-		officeaceEvent(2, 1790000002000, "turn-1", "agent.message", map[string]any{"type": "text", "content": "install answer"}),
+		officeaceEventOfThread("thread_officeace_install_synthetic",
+			officeaceEvent(1, 1790000001000, "turn-1", "turn.started", map[string]any{"content": "install question"})),
+		officeaceEventOfThread("thread_officeace_install_synthetic",
+			officeaceEvent(2, 1790000002000, "turn-1", "agent.message", map[string]any{"type": "text", "content": "install answer"})),
 	)
 
 	// Without an install answer (as off Windows) nothing changes.
@@ -851,5 +864,231 @@ func TestOfficeAceExpandPercentSinglePass(t *testing.T) {
 	case <-done:
 	case <-time.After(10 * time.Second):
 		t.Fatal("officeAceExpandPercent did not terminate (self-referential or cyclic value)")
+	}
+}
+
+// The envelope fields are validated, not merely decoded: an element naming
+// another document type, another protocol version or another thread is skipped
+// and counted in the ingest diagnostics, while this thread's own events still
+// parse. Nothing about a stray element fails the shard or the thread.
+func TestOfficeAceSkipsForeignEnvelopeEventsAndCounts(t *testing.T) {
+	home := officeaceTestEnv(t)
+	data := filepath.Join(home, "officeace-data")
+	t.Setenv("DEJA_OFFICEACE_ROOT", data)
+	dir := filepath.Join(data, officeAceEventsDir, "synthetic-envelope")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, officeAceThreadFile),
+		[]byte(`{"threadId":"thread_officeace_synthetic"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	unknownType := officeaceEvent(5, 1790000005000, "turn-2", "agent.message", map[string]any{
+		"type": "text", "origin": "stream", "content": "unknown envelope type text",
+	})
+	unknownType.Type = "conversation.digest"
+	foreign := officeaceEventOfThread("thread_other",
+		officeaceEvent(6, 1790000006000, "turn-3", "agent.message", map[string]any{
+			"type": "text", "origin": "stream", "content": "foreign thread text",
+		}))
+	future := officeaceEvent(7, 1790000007000, "turn-4", "agent.message", map[string]any{
+		"type": "text", "origin": "stream", "content": "future protocol text",
+	})
+	future.ProtocolVersion = 2
+	shard := officeaceWriteShard(t, dir, "1-7.json",
+		officeaceEvent(1, 1790000001000, "turn-1", "turn.started", map[string]any{"content": "good question"}),
+		officeaceEvent(2, 1790000002000, "turn-1", "agent.message", map[string]any{"type": "text", "origin": "stream", "content": "good answer"}),
+		unknownType, foreign, future,
+	)
+	ss, err := ParseOfficeAceShard(shard)
+	if err != nil || len(ss) != 1 {
+		t.Fatalf("parse = %v, %d sessions", err, len(ss))
+	}
+	msg := officeaceMessages(ss[0])
+	if want := []string{"good answer"}; !reflect.DeepEqual(msg[model.RoleAssistant], want) {
+		t.Fatalf("assistant = %v, want %v (foreign envelopes must not fold into this thread)", msg[model.RoleAssistant], want)
+	}
+	if got := DiagMalformedCounts()[shard]; got != 3 {
+		t.Errorf("DiagMalformedCounts[%s] = %d, want 3 skipped events", shard, got)
+	}
+	if got := len(DiagUnusableRecords()[shard]); got != 3 {
+		t.Errorf("DiagUnusableRecords[%s] has %d entries, want 3", shard, got)
+	}
+	if DiagReasons()[shard] == "" {
+		t.Error("DiagReasons has no reason for the skipped events")
+	}
+}
+
+// An envelope with no threadId or protocolVersion has nothing to contradict
+// and is accepted, so a partial shard without the envelope fields still parses.
+func TestOfficeAceAcceptsEnvelopeWithoutThreadID(t *testing.T) {
+	home := officeaceTestEnv(t)
+	data := filepath.Join(home, "officeace-data")
+	t.Setenv("DEJA_OFFICEACE_ROOT", data)
+	dir := filepath.Join(data, officeAceEventsDir, "synthetic-no-envelope")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, officeAceThreadFile),
+		[]byte(`{"threadId":"thread_officeace_synthetic"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	bare := officeaceEvent(2, 1790000002000, "turn-1", "agent.message", map[string]any{"type": "text", "content": "bare answer"})
+	bare.ThreadID = ""
+	bare.ProtocolVersion = 0
+	shard := officeaceWriteShard(t, dir, "1-2.json",
+		officeaceEvent(1, 1790000001000, "turn-1", "turn.started", map[string]any{"content": "bare question"}),
+		bare,
+	)
+	ss, err := ParseOfficeAceShard(shard)
+	if err != nil || len(ss) != 1 {
+		t.Fatalf("parse = %v, %d sessions", err, len(ss))
+	}
+	if want := []string{"bare answer"}; !reflect.DeepEqual(officeaceMessages(ss[0])[model.RoleAssistant], want) {
+		t.Errorf("assistant = %v, want %v", officeaceMessages(ss[0])[model.RoleAssistant], want)
+	}
+	if got := DiagMalformedCounts()[shard]; got != 0 {
+		t.Errorf("DiagMalformedCounts[%s] = %d, want 0", shard, got)
+	}
+}
+
+// Two roots naming one directory — an extra home that is a symlink to the real
+// one — are one root: the thread is discovered and loaded once, and the
+// symlinked spelling of a shard still names the thread under the root.
+func TestOfficeAceAliasedRootsDedupeToStore(t *testing.T) {
+	home := officeaceTestEnv(t)
+	primaryRoot := filepath.Join(home, ".office-claw", "runtime", "data", officeAceEventsDir)
+	dir := filepath.Join(primaryRoot, "synthetic-alias")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	shard := officeaceWriteShard(t, dir, "1-2.json",
+		officeaceEvent(1, 1790000001000, "turn-1", "turn.started", map[string]any{"content": "alias question"}),
+		officeaceEvent(2, 1790000002000, "turn-1", "agent.message", map[string]any{"type": "text", "content": "alias answer"}),
+	)
+	alias := filepath.Join(t.TempDir(), "home-alias")
+	if err := os.Symlink(home, alias); err != nil {
+		t.Skipf("symlink unavailable: %v", err)
+	}
+	t.Setenv("DEJA_HOME_ROOTS", alias)
+	if roots := OfficeAceEventRoots(); len(roots) != 1 || roots[0] != primaryRoot {
+		t.Fatalf("OfficeAceEventRoots = %v, want only %s", roots, primaryRoot)
+	}
+	if files := OfficeAceEventFiles(); len(files) != 1 || files[0] != shard {
+		t.Fatalf("OfficeAceEventFiles = %v, want only %s", files, shard)
+	}
+	if loaded := LoadOfficeAce(); len(loaded) != 1 {
+		t.Fatalf("LoadOfficeAce = %d sessions, want 1 (an aliased root must not load the thread twice)", len(loaded))
+	}
+	if stores := OfficeAceStoreDirs(); len(stores) != 1 {
+		t.Fatalf("OfficeAceStoreDirs = %v, want one store directory", stores)
+	}
+	aliasShard := filepath.Join(alias, ".office-claw", "runtime", "data", officeAceEventsDir, "synthetic-alias", "1-2.json")
+	if got := officeAceThreadDirUnder(primaryRoot, aliasShard); got == "" {
+		t.Errorf("officeAceThreadDirUnder rejected the symlinked spelling of %s", aliasShard)
+	}
+}
+
+// officeAceRootKey folds case and slashes on Windows only: C:\X and c:\x are
+// one directory there, while POSIX case stays significant.
+func TestOfficeAceRootKeyFoldsCaseOnWindowsOnly(t *testing.T) {
+	win := officeAceRootKeyFor("windows", `C:\Users\X\.office-claw\runtime\data\conversation-events`)
+	other := officeAceRootKeyFor("windows", `c:\users\x\.office-claw\RUNTIME\data\conversation-events`)
+	if win != other {
+		t.Errorf("windows keys differ for one directory: %q vs %q", win, other)
+	}
+	posix := officeAceRootKeyFor("linux", "/Store/conversation-events")
+	posixOther := officeAceRootKeyFor("linux", "/store/conversation-events")
+	if posix == posixOther {
+		t.Errorf("posix keys folded case: %q == %q", posix, posixOther)
+	}
+}
+
+// The store's own bookkeeping beside the event shards is listed as sidecar
+// files, so doctor places it instead of counting it as unread transcripts.
+func TestOfficeAceSidecarFilesPlaceStoreBookkeeping(t *testing.T) {
+	home := officeaceTestEnv(t)
+	data := filepath.Join(home, "officeace-data")
+	t.Setenv("DEJA_OFFICEACE_ROOT", data)
+	dir := filepath.Join(data, officeAceEventsDir, "synthetic-sidecar")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(data, "redis-cutover"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	shard := officeaceWriteShard(t, dir, "1-2.json",
+		officeaceEvent(1, 1790000001000, "turn-1", "turn.started", map[string]any{"content": "sidecar question"}),
+	)
+	threadFile := filepath.Join(dir, officeAceThreadFile)
+	if err := os.WriteFile(threadFile, []byte(`{"threadId":"thread_officeace_synthetic"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	manifest := filepath.Join(data, "redis-cutover", "manifest.json")
+	if err := os.WriteFile(manifest, []byte(`{"phase":"done"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	db := filepath.Join(data, officeAceDBFile)
+	if err := os.WriteFile(db, []byte("db"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]bool{}
+	for _, p := range OfficeAceSidecarFiles() {
+		got[filepath.Clean(p)] = true
+	}
+	for _, want := range []string{threadFile, manifest, db} {
+		if !got[filepath.Clean(want)] {
+			t.Errorf("OfficeAceSidecarFiles missing %s", want)
+		}
+	}
+	if got[filepath.Clean(shard)] {
+		t.Errorf("OfficeAceSidecarFiles listed the event shard %s", shard)
+	}
+}
+
+// The portable-install probe is memoised for the process: OfficeAceEventRoots
+// runs for every file the registry matches, and uncached each run reads the
+// registry once more.
+func TestOfficeAceInstallDirProbedOnceForManyFiles(t *testing.T) {
+	officeaceTestEnv(t)
+	installData := filepath.Join(t.TempDir(), "PortableOfficeAce", "data")
+	dir := filepath.Join(installData, officeAceEventsDir, "synthetic-probe")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	shard := officeaceWriteShard(t, dir, "1-2.json",
+		officeaceEvent(1, 1790000001000, "turn-1", "turn.started", map[string]any{"content": "probe question"}),
+	)
+	prevProbe := officeAceInstallDirProbe
+	prevDir := officeAceInstallDir
+	t.Cleanup(func() {
+		officeAceInstallDirProbe = prevProbe
+		officeAceInstallDir = prevDir
+	})
+	calls := 0
+	officeAceInstallDirProbe = func() string {
+		calls++
+		return installData
+	}
+	ResetOfficeAceInstallDirCacheForTest()
+	wantRoot := filepath.Join(installData, officeAceEventsDir)
+	for i := 0; i < 3; i++ {
+		found := false
+		for _, r := range OfficeAceEventRoots() {
+			if r == wantRoot {
+				found = true
+			}
+		}
+		if !found {
+			t.Fatalf("OfficeAceEventRoots did not include the injected install root %s", wantRoot)
+		}
+	}
+	for i := 0; i < 3; i++ {
+		if !IsOfficeAceEventFile(shard) {
+			t.Fatalf("IsOfficeAceEventFile rejected %s", shard)
+		}
+	}
+	if calls != 1 {
+		t.Fatalf("install probe called %d times, want 1 (memoised for the process)", calls)
 	}
 }
