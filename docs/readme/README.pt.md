@@ -451,4 +451,4 @@ Abra bugs em [GitHub Issues](https://github.com/vshulcz/deja-vu/issues) e relate
 
 MIT © [Vladislav Shulcz](https://github.com/vshulcz)
 
-<!-- source-sha256: 630348a86fdfafea -->
+<!-- source-sha256: 03b7cf1d206ce4ac -->
