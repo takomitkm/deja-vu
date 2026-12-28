@@ -2,8 +2,8 @@ package sources
 
 import (
 	"encoding/json"
-	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -22,7 +22,16 @@ import (
 // message_id and messages to sessions by session_id. Only text parts become
 // searchable messages; reasoning, step markers and tool state are excluded,
 // and tool arguments are not indexed as prose.
+//
+// Rows are streamed one at a time (sqliteRows), the way hermes, goose and
+// zenflow read their stores: buffering the whole join answer made peak memory
+// grow with whatever the largest store happened to hold, and one giant part
+// blob was enough to make an index run OOM rather than report the store.
 func ParseQwenWorkDB(path string) ([]model.Session, error) {
+	return parseQwenWorkDBWhere(path, "")
+}
+
+func parseQwenWorkDBWhere(path, where string) ([]model.Session, error) {
 	if !SQLite3Available() {
 		return nil, nil
 	}
@@ -32,9 +41,11 @@ func ParseQwenWorkDB(path string) ([]model.Session, error) {
 		'mid', m.id, 'mdata', coalesce(m.data, '{}'), 'pdata', coalesce(p.data, '{}')
 	) from session s
 	join message m on m.session_id = s.id
-	left join part p on p.message_id = m.id
+	left join part p on p.message_id = m.id` + where + `
 	order by s.id, m.time_created, m.id, p.id;`
-	out, err := sqliteOutput(path, query)
+	cmd, stopRead := sqliteReadCmd(path, query)
+	defer stopRead()
+	dec, err := sqliteRows(cmd)
 	if err != nil {
 		return nil, err
 	}
@@ -49,17 +60,19 @@ func ParseQwenWorkDB(path string) ([]model.Session, error) {
 		MData     string `json:"mdata"`
 		PData     string `json:"pdata"`
 	}
-	rows, err := sqliteObjects[row](out)
-	if err != nil {
-		return nil, fmt.Errorf("bad qwenwork db json: %w", err)
-	}
 	at := map[string]int{}
 	seenParts := map[string]bool{}
 	seenTools := map[string]bool{}
 	fallbackProvider := map[string]string{}
 	sessionModel := map[string]bool{}
 	var sessions []model.Session
-	for _, r := range rows {
+	rows := 0
+	for dec.More() {
+		var r row
+		if err := sqliteDecodeRow(dec, &r); err != nil {
+			return nil, sqliteRowError(cmd, err)
+		}
+		rows++
 		if r.SID == "" {
 			continue
 		}
@@ -159,6 +172,15 @@ func ParseQwenWorkDB(path string) ([]model.Session, error) {
 			s.AddToolCall(name, qwenWorkToolFailed(pd.State))
 		}
 	}
+	if err := cmd.Wait(); err != nil {
+		if rows == 0 {
+			// No stdout at all is two different things: a store with nothing
+			// to read, or one whose tables the query could not name. Only the
+			// first may read as empty (#5517).
+			return nil, schemaChanged("qwenwork.db", err)
+		}
+		return nil, err
+	}
 	kept := sessions[:0]
 	for _, s := range sessions {
 		if len(s.Messages) > 0 {
@@ -188,20 +210,57 @@ func ParseQwenWorkDBSince(path string, t time.Time) ([]model.Session, error) {
 	return kept, nil
 }
 
-// ParseQwenWorkNewest reads the most recently updated session from a Qwen
-// Work SQLite store, for doctor's health probe.
+// qwenWorkProbeCandidates is how many recent conversations doctor's newest
+// probe walks before calling the store empty: the newest session can parse to
+// nothing (an opened-and-closed chat, or one whose every part is a tool call),
+// and answering that with the next newest is what keeps a healthy store from
+// reporting parsed-zero — the trap ParseOpencodeNewest documents (#4151),
+// walked a few deep rather than parsed whole.
+const qwenWorkProbeCandidates = 3
+
+// ParseQwenWorkNewest reads the most recently updated session of a Qwen Work
+// SQLite store that actually holds prose, for doctor's health probe. The read
+// is narrowed in SQL to one session — the bounded probe opencode's doctor row
+// and ParseGooseNewest use — because doctor asks one question of a store, and
+// parsing a multi-gigabyte mirror to answer it read the whole store on every
+// `deja index` (#4272's shape).
 func ParseQwenWorkNewest(path string) ([]model.Session, error) {
-	ss, err := ParseQwenWorkDB(path)
-	if len(ss) == 0 || err != nil {
-		return ss, err
+	if !SQLite3Available() {
+		return nil, nil
 	}
-	newest := ss[0]
-	for _, s := range ss[1:] {
-		if s.Updated.After(newest.Updated) {
-			newest = s
+	// The newest sessions that hold a user/assistant message. json_valid
+	// first: message.data is app-written text and a corrupt row must skip,
+	// not fail the probe — AND short-circuits left to right.
+	candQ := `select s2.id from session s2 where exists (select 1 from message m2` +
+		` where m2.session_id = s2.id and json_valid(m2.data)` +
+		` and json_extract(m2.data, '$.role') in ('user', 'assistant'))` +
+		` order by max(coalesce(s2.time_updated, 0), coalesce(s2.time_created, 0)) desc, s2.id desc` +
+		` limit ` + strconv.Itoa(qwenWorkProbeCandidates)
+	out, err := sqliteOutput(path, candQ)
+	if err != nil {
+		return nil, err
+	}
+	for _, id := range sqliteLines(out) {
+		ss, err := parseQwenWorkDBWhere(path, " where s.id='"+sqlEscape(id)+"'")
+		if err != nil {
+			return nil, err
+		}
+		if len(ss) > 0 {
+			return ss, nil
 		}
 	}
-	return []model.Session{newest}, nil
+	return nil, nil
+}
+
+// sqliteLines reads back a one-column sqlite3 answer as lines.
+func sqliteLines(b []byte) []string {
+	var out []string
+	for ln := range strings.SplitSeq(strings.TrimSpace(string(b)), "\n") {
+		if ln = strings.TrimSpace(ln); ln != "" {
+			out = append(out, ln)
+		}
+	}
+	return out
 }
 
 // qwenWorkDBSessionModel reads the session table's model column, which stores

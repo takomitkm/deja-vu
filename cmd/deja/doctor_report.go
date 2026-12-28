@@ -394,9 +394,12 @@ func doctorSQLite3() doctorComponent {
 }
 
 // storeNeedsSQLite3 names the harnesses deja reads through the sqlite3 CLI.
+// qwenwork belongs here even though its JSONL transcripts and qwenwork.db
+// mirror read without the tool: the app-data agents.db does not, so a parse
+// that could not run is a missing tool, not a changed format (#792).
 func storeNeedsSQLite3(name string) bool {
 	switch name {
-	case "opencode", "cursor", "grok", "hermes", "goose", "zed", "kilocode", "zcode", "mimo", "teleagent", "omnigent", "orca", "zenflow":
+	case "opencode", "cursor", "grok", "hermes", "goose", "zed", "kilocode", "zcode", "mimo", "teleagent", "omnigent", "orca", "zenflow", "qwenwork":
 		return true
 	}
 	return false
@@ -719,7 +722,13 @@ func parseDoctorCursor(path string) ([]model.Session, error) {
 }
 
 func parseDoctorQwenWork(path string) ([]model.Session, error) {
-	switch filepath.Base(path) {
+	// The dispatch matches the store name ignoring case, like the registry's
+	// QwenWork{DB,Agents}Match and QwenWorkFiles list, which return the file's
+	// real spelling: a store someone renamed (QWENWORK.DB, Agents.db) must be
+	// probed with its SQLite reader, not fall through to the JSONL one, which
+	// reads a database file as malformed text.
+	base := strings.ToLower(filepath.Base(path))
+	switch base {
 	case "agents.db":
 		return sources.ParseQwenWorkAgentsNewest(path)
 	case "qwenwork.db":

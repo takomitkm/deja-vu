@@ -2,11 +2,11 @@ package sources
 
 import (
 	"encoding/json"
-	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -82,12 +82,17 @@ func qwenWorkJoinData(base string) []string {
 
 // QwenWorkAgentsDBs are the agents.db stores that exist and are non-empty. The
 // sqlite3 CLI creates a missing database on open, so an absent path must never
-// reach the readers.
+// reach the readers. The store name matches ignoring case (qwenWorkFindCaseFolded
+// falls back to a listing only when the exact spelling is absent), and the
+// returned path is the one on disk.
 func QwenWorkAgentsDBs() []string {
 	var out []string
 	for _, dir := range QwenWorkAppDataDirs() {
-		p := filepath.Join(dir, qwenWorkAgentsName)
-		if fi, err := os.Stat(p); err == nil && fi.Size() > 0 {
+		p := qwenWorkFindCaseFolded(dir, qwenWorkAgentsName)
+		if p == "" {
+			continue
+		}
+		if fi, err := os.Stat(p); err == nil && !fi.IsDir() && fi.Size() > 0 {
 			out = append(out, p)
 		}
 	}
@@ -97,9 +102,11 @@ func QwenWorkAgentsDBs() []string {
 // QwenWorkAgentsMatch reports whether p is a Qwen Work agents.db: the file has
 // to sit directly in one of the two app-data directories. Another harness's or
 // an unrelated agents.db elsewhere stays unclaimed, and the match never probes
-// tables — the registry claims stores by path, like every other kind.
+// tables — the registry claims stores by path, like every other kind. The base
+// name matches ignoring ASCII case, like QwenWorkDBMatch: a walk hands back the
+// file's real spelling, and an importer's Agents.db must still be claimed.
 func QwenWorkAgentsMatch(p string) bool {
-	if p == "" || filepath.Base(p) != qwenWorkAgentsName {
+	if p == "" || !strings.EqualFold(filepath.Base(p), qwenWorkAgentsName) {
 		return false
 	}
 	clean := filepath.Clean(filepath.Dir(filepath.Clean(p)))
@@ -125,23 +132,50 @@ func ParseQwenWorkAgentsDBSince(path string, t time.Time) ([]model.Session, erro
 	return parseQwenWorkAgentsDB(path, t)
 }
 
-// ParseQwenWorkAgentsNewest reads the most recently updated conversation, for
-// doctor's health probe.
+// ParseQwenWorkAgentsNewest reads the most recently updated conversation of a
+// Qwen Work agents.db that actually holds prose, for doctor's health probe.
+// Like ParseQwenWorkNewest it narrows the read in SQL to one chat — the bounded
+// probe opencode's doctor row uses — instead of streaming a store that can be
+// gigabytes to answer one yes/no question, and walks a few recent candidates
+// because the newest chat can parse to nothing (#4151).
 func ParseQwenWorkAgentsNewest(path string) ([]model.Session, error) {
-	ss, err := ParseQwenWorkAgentsDB(path)
-	if len(ss) == 0 || err != nil {
-		return ss, err
+	if !SQLite3Available() {
+		return nil, nil
 	}
-	newest := ss[0]
-	for _, s := range ss[1:] {
-		if s.Updated.After(newest.Updated) {
-			newest = s
+	candQ := `select c2.id from chats c2` +
+		` where c2.deleted_at is null and c2.archived_at is null` +
+		` and exists (select 1 from messages m2 where m2.chat_id = c2.id and m2.role in ('user','assistant'))` +
+		` order by max(coalesce(c2.updated_at, 0), coalesce(c2.created_at, 0)) desc, c2.id desc` +
+		` limit ` + strconv.Itoa(qwenWorkProbeCandidates)
+	out, err := sqliteOutput(path, candQ)
+	if err != nil {
+		return nil, err
+	}
+	for _, id := range sqliteLines(out) {
+		ss, err := parseQwenWorkAgentsDBWhere(path, time.Time{}, " and c.id='"+sqlEscape(id)+"'")
+		if err != nil {
+			return nil, err
+		}
+		if len(ss) > 0 {
+			return ss, nil
 		}
 	}
-	return []model.Session{newest}, nil
+	return nil, nil
 }
 
 func parseQwenWorkAgentsDB(db string, since time.Time) ([]model.Session, error) {
+	return parseQwenWorkAgentsDBWhere(db, since, "")
+}
+
+// parseQwenWorkAgentsDBWhere reads the agents.db rows, optionally narrowed by
+// a SQL fragment appended to the chats filter (the doctor probe uses it to
+// bound the read to the newest conversation). Rows stream one at a time —
+// sqliteRows, as hermes, goose and zenflow read their stores — because the
+// parts column holds whole AI SDK message payloads: buffering the join's
+// answer for a long-running store grew peak memory with the history rather
+// than the working set, and one giant tool-output part was enough to make an
+// index run OOM instead of report the store.
+func parseQwenWorkAgentsDBWhere(db string, since time.Time, extra string) ([]model.Session, error) {
 	if !SQLite3Available() {
 		return nil, nil
 	}
@@ -165,19 +199,34 @@ func parseQwenWorkAgentsDB(db string, since time.Time) ([]model.Session, error) 
 		'mid', m.id, 'role', coalesce(m.role, ''), 'parts', coalesce(m.parts, '[]'),
 		'meta', coalesce(m.metadata, '{}'), 'msgtime', coalesce(m.created_at, 0)
 	) from chats c left join messages m on m.chat_id = c.id
-	where c.deleted_at is null and c.archived_at is null
+	where c.deleted_at is null and c.archived_at is null` + extra + `
 	order by c.id, m.sequence, m.created_at, m.id;`
-	out, err := sqliteOutput(db, q)
+	cmd, stopRead := sqliteReadCmd(db, q)
+	defer stopRead()
+	dec, err := sqliteRows(cmd)
 	if err != nil {
-		// A store whose tables the query could not name fails here rather than
-		// reading as empty, the way every db-backed reader does (#5517).
 		return nil, err
 	}
-	rows, err := sqliteObjects[qwenWorkAgentsRow](out)
-	if err != nil {
-		return nil, fmt.Errorf("bad qwenwork agents json: %w", err)
+	fold := newQwenWorkAgentsFold(db)
+	rows := 0
+	for dec.More() {
+		var r qwenWorkAgentsRow
+		if err := sqliteDecodeRow(dec, &r); err != nil {
+			return nil, sqliteRowError(cmd, err)
+		}
+		rows++
+		fold.add(r)
 	}
-	sessions := buildQwenWorkAgents(db, rows)
+	if err := cmd.Wait(); err != nil {
+		if rows == 0 {
+			// A store whose tables the query could not name fails here rather
+			// than reading as empty, the way every db-backed reader does
+			// (#5517).
+			return nil, schemaChanged("agents.db", err)
+		}
+		return nil, err
+	}
+	sessions := fold.finish()
 	if since.IsZero() {
 		return sessions, nil
 	}
@@ -219,115 +268,133 @@ type qwenWorkPart struct {
 	State    string `json:"state"`
 }
 
-func buildQwenWorkAgents(db string, rows []qwenWorkAgentsRow) []model.Session {
+// qwenWorkAgentsFold accumulates the streamed chat/message rows into
+// sessions. The rows arrive in (chat, sequence) order, so each new chat id
+// opens the next session; the sub-chat identity is applied at the end, once
+// every row has been read and the side lookup can run against a store nobody
+// else's sqlite3 child is holding open mid-stream.
+type qwenWorkAgentsFold struct {
+	db        string
+	at        map[string]int
+	sessions  []model.Session
+	seenParts map[string]bool
+}
+
+func newQwenWorkAgentsFold(db string) *qwenWorkAgentsFold {
+	return &qwenWorkAgentsFold{db: db, at: map[string]int{}, seenParts: map[string]bool{}}
+}
+
+func (f *qwenWorkAgentsFold) add(r qwenWorkAgentsRow) {
+	if r.CID == "" {
+		return
+	}
+	i, ok := f.at[r.CID]
+	if !ok {
+		i = len(f.sessions)
+		f.at[r.CID] = i
+		// worktree_path is Qwen Work's internal task workspace under
+		// .qwenworkcn for ordinary app chats — never the person's project
+		// — so it goes through the same rule the JSONL reader uses and
+		// falls back to the unnamed project.
+		project := qwenWorkProjectFromDir(r.WT)
+		if project == "" {
+			project = "-"
+		}
+		f.sessions = append(f.sessions, model.Session{
+			Harness:        "qwenwork",
+			ID:             r.CID,
+			Project:        project,
+			ProjectFromDir: project == "-",
+			Path:           f.db,
+			Title:          r.CName,
+			Started:        qwenWorkSeconds(r.Created),
+			Updated:        qwenWorkSeconds(r.Updated),
+		})
+	}
+	s := &f.sessions[i]
+	if r.MID == "" {
+		return
+	}
+	if r.Role != "user" && r.Role != "assistant" {
+		return
+	}
+	var parts []qwenWorkPart
+	if json.Unmarshal([]byte(r.Parts), &parts) != nil {
+		return
+	}
+	t := qwenWorkSeconds(r.MsgTime)
+	if t.IsZero() {
+		t = s.Started
+	}
+	s.Touch(t)
+	// The message's spoken text is the non-injected `text` parts joined;
+	// every tool-<name>, data-image and artifact part stays out of the
+	// prose. The same part twice in one message (a stream that rewrote a
+	// turn in place) is one record — the dedupe qwenwork_db.go keyed on
+	// (message, text).
+	var body string
+	for _, p := range parts {
+		if p.Type != "text" || strings.TrimSpace(p.Text) == "" {
+			continue
+		}
+		if r.Role == "user" && qwenWorkInjectedText(p.Text) {
+			continue
+		}
+		key := r.MID + "\x00" + r.Role + "\x00" + p.Text
+		if f.seenParts[key] {
+			continue
+		}
+		f.seenParts[key] = true
+		if body != "" {
+			body += "\n"
+		}
+		body += p.Text
+	}
+	if body != "" {
+		s.Messages = append(s.Messages, model.Message{Role: r.Role, Text: body, Time: t})
+	}
+	if modelID := qwenWorkMetaModel(r.Meta); modelID != "" {
+		// The last non-empty metadata.modelId wins: a model switch
+		// mid-conversation is a fact of its final state.
+		s.SetModel("", modelID)
+	}
+	for _, p := range parts {
+		name, isTool := strings.CutPrefix(p.Type, "tool-")
+		if !isTool || name == "" {
+			continue
+		}
+		if name == "Thinking" {
+			// tool-Thinking is the reasoning channel (input.text), not a
+			// call the agent made; counting it would say the session ran
+			// a tool once per thought.
+			continue
+		}
+		tool := p.ToolName
+		if tool == "" {
+			tool = name
+		}
+		s.AddToolCall(tool, p.State == "output-error")
+	}
+}
+
+// finish folds the streamed sessions into their final form: the sub-chat
+// identity replaces a chat id where exactly one runtime names it, empty
+// conversations drop, and the list orders by id.
+func (f *qwenWorkAgentsFold) finish() []model.Session {
 	// Session identity: sub_chats.session_id when the chat has exactly one
 	// sub-chat carrying one — that uuid is what the gen1 JSONL file is named
 	// after, so the two generations of one conversation share the key
 	// qwenwork:<uuid> and the index's same-id collision handling merges them,
 	// with the live store owning the row (internal/index qwenwork pair rule).
 	// Otherwise the chat's own id stands in.
-	runtimes := qwenWorkRuntimeIDs(db)
-	at := map[string]int{}
-	seenParts := map[string]bool{}
-	var sessions []model.Session
-	for _, r := range rows {
-		if r.CID == "" {
-			continue
-		}
-		i, ok := at[r.CID]
-		if !ok {
-			i = len(sessions)
-			at[r.CID] = i
-			id := r.CID
-			if sid, one := runtimes[r.CID]; one {
-				id = sid
-			}
-			// worktree_path is Qwen Work's internal task workspace under
-			// .qwenworkcn for ordinary app chats — never the person's project
-			// — so it goes through the same rule the JSONL reader uses and
-			// falls back to the unnamed project.
-			project := qwenWorkProjectFromDir(r.WT)
-			if project == "" {
-				project = "-"
-			}
-			sessions = append(sessions, model.Session{
-				Harness:        "qwenwork",
-				ID:             id,
-				Project:        project,
-				ProjectFromDir: project == "-",
-				Path:           db,
-				Title:          r.CName,
-				Started:        qwenWorkSeconds(r.Created),
-				Updated:        qwenWorkSeconds(r.Updated),
-			})
-		}
-		s := &sessions[i]
-		if r.MID == "" {
-			continue
-		}
-		if r.Role != "user" && r.Role != "assistant" {
-			continue
-		}
-		var parts []qwenWorkPart
-		if json.Unmarshal([]byte(r.Parts), &parts) != nil {
-			continue
-		}
-		t := qwenWorkSeconds(r.MsgTime)
-		if t.IsZero() {
-			t = s.Started
-		}
-		s.Touch(t)
-		// The message's spoken text is the non-injected `text` parts joined;
-		// every tool-<name>, data-image and artifact part stays out of the
-		// prose. The same part twice in one message (a stream that rewrote a
-		// turn in place) is one record — the dedupe qwenwork_db.go keyed on
-		// (message, text).
-		var body string
-		for _, p := range parts {
-			if p.Type != "text" || strings.TrimSpace(p.Text) == "" {
-				continue
-			}
-			if r.Role == "user" && qwenWorkInjectedText(p.Text) {
-				continue
-			}
-			key := r.MID + "\x00" + r.Role + "\x00" + p.Text
-			if seenParts[key] {
-				continue
-			}
-			seenParts[key] = true
-			if body != "" {
-				body += "\n"
-			}
-			body += p.Text
-		}
-		if body != "" {
-			s.Messages = append(s.Messages, model.Message{Role: r.Role, Text: body, Time: t})
-		}
-		if modelID := qwenWorkMetaModel(r.Meta); modelID != "" {
-			// The last non-empty metadata.modelId wins: a model switch
-			// mid-conversation is a fact of its final state.
-			s.SetModel("", modelID)
-		}
-		for _, p := range parts {
-			name, isTool := strings.CutPrefix(p.Type, "tool-")
-			if !isTool || name == "" {
-				continue
-			}
-			if name == "Thinking" {
-				// tool-Thinking is the reasoning channel (input.text), not a
-				// call the agent made; counting it would say the session ran
-				// a tool once per thought.
-				continue
-			}
-			tool := p.ToolName
-			if tool == "" {
-				tool = name
-			}
-			s.AddToolCall(tool, p.State == "output-error")
+	runtimes := qwenWorkRuntimeIDs(f.db)
+	for i := range f.sessions {
+		if sid, one := runtimes[f.sessions[i].ID]; one {
+			f.sessions[i].ID = sid
 		}
 	}
-	kept := sessions[:0]
-	for _, s := range sessions {
+	kept := f.sessions[:0]
+	for _, s := range f.sessions {
 		if len(s.Messages) > 0 {
 			kept = append(kept, s)
 		}

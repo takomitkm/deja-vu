@@ -106,6 +106,15 @@ func SkipReason(harness string) string {
 		present = anyFileExists(OrcaDBPaths())
 	case "zenflow":
 		present = fileExists(ZenflowDB())
+	case "qwenwork":
+		// Only the SQLite stores need sqlite3: the gen1 JSONL transcripts and
+		// the header seed read without it, so an install that has only those
+		// has nothing to explain — the Kilo and Kiro rule (#3643, #4300). Both
+		// the 2.9.1 flash-cli qwenwork.db mirror and the current app-data
+		// agents.db are read through the CLI, and either one that is present
+		// makes a silent (nil, nil) parse mean "no tool", not "empty store"
+		// (#794).
+		present = len(QwenWorkDBs()) > 0 || len(QwenWorkAgentsDBs()) > 0
 	}
 	// Checked after the store: a harness with no database on this machine has
 	// nothing to explain, and asking sqlite3 would cost a process for nothing.

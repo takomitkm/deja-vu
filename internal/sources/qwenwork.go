@@ -91,31 +91,80 @@ func QwenWorkSessionFiles() []string {
 	return dedupQwenWorkPaths(out)
 }
 
+// qwenWorkDBName is the flash-cli engine mirror's store file. It is matched and
+// listed ignoring ASCII case, the way ingestio.HasExt and the agents.db matcher
+// do: NTFS is case-insensitive so a walk hands back the file's real spelling,
+// and a person or an importer who renamed a copy (QWENWORK.DB) must not lose it
+// from the registry's claim or from a listing.
+const qwenWorkDBName = "qwenwork.db"
+
+// qwenWorkFindCaseFolded returns the store file `want` under dir, ignoring
+// ASCII case when the exact spelling is not there. The exact path is tried
+// first so a normally-named store — on any platform — costs one os.Stat as
+// before; only a miss pays a directory listing to find a renamed copy. "" when
+// the store is not under dir at all.
+//
+// The fold is deliberate on every platform, not only on the case-insensitive
+// filesystems: the name is Qwen Work's own and a case variant is the same
+// store, so POSIX lists a QWENWORK.DB copy too. Where both spellings exist on
+// a case-sensitive filesystem the exact name wins — one store, the canonical
+// one, rather than two readings of the same conversation.
+func qwenWorkFindCaseFolded(dir, want string) string {
+	if dir == "" {
+		return ""
+	}
+	exact := filepath.Join(dir, want)
+	if _, err := os.Stat(exact); err == nil {
+		return exact
+	}
+	ents, err := os.ReadDir(dir)
+	if err != nil {
+		return ""
+	}
+	for _, e := range ents {
+		if !e.IsDir() && strings.EqualFold(e.Name(), want) {
+			return filepath.Join(dir, e.Name())
+		}
+	}
+	return ""
+}
+
 // QwenWorkDBs lists the flash-cli qwenwork.db stores under the configured
 // roots: the 2.9.1 engine mirror `<root>/.harness/flash-cli/qwenwork/qwenwork.db`
 // and the older v2 identity copies
-// `<root>/v2/1/identities/*/qwapp/qwenwork.db`.
+// `<root>/v2/1/identities/*/qwapp/qwenwork.db`. The store name matches
+// ignoring case (qwenWorkFindCaseFolded).
 func QwenWorkDBs() []string {
 	var out []string
 	for _, root := range QwenWorkRoots() {
-		if _, err := os.Stat(filepath.Join(root, ".harness", "flash-cli", "qwenwork", "qwenwork.db")); err == nil {
-			out = append(out, filepath.Join(root, ".harness", "flash-cli", "qwenwork", "qwenwork.db"))
+		if p := qwenWorkFindCaseFolded(filepath.Join(root, ".harness", "flash-cli", "qwenwork"), qwenWorkDBName); p != "" {
+			out = append(out, p)
 		}
 		out = append(out, qwenWorkIdentityDBs(root)...)
 	}
 	return dedupQwenWorkPaths(out)
 }
 
-// qwenWorkIdentityDBs globs the per-identity qwenwork.db copies under root.
+// qwenWorkIdentityDBs globs the per-identity qwenwork.db copies under root. The
+// fixed directory segments (v2/1/identities, qwapp) are Qwen Work's own names;
+// the identity hash between them is the wildcard, and the store file itself is
+// matched ignoring case.
 func qwenWorkIdentityDBs(root string) []string {
-	matches, _ := filepath.Glob(filepath.Join(root, "v2", "1", "identities", "*", "qwapp", "qwenwork.db"))
-	return matches
+	dirs, _ := filepath.Glob(filepath.Join(root, "v2", "1", "identities", "*", "qwapp"))
+	var out []string
+	for _, dir := range dirs {
+		if p := qwenWorkFindCaseFolded(dir, qwenWorkDBName); p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 // QwenWorkDBMatch reports whether p is a Qwen Work qwenwork.db store under one
-// of the configured roots.
+// of the configured roots. The base name matches ignoring ASCII case so a
+// registry claim on a walk-discovered store survives its real spelling.
 func QwenWorkDBMatch(p string) bool {
-	if p == "" || filepath.Base(p) != "qwenwork.db" {
+	if p == "" || !strings.EqualFold(filepath.Base(p), qwenWorkDBName) {
 		return false
 	}
 	for _, root := range QwenWorkRoots() {
