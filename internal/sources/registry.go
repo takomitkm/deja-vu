@@ -274,21 +274,6 @@ func harnessTable() []Harness { //nolint:funlen // one entry per supported harne
 			}},
 		},
 		{
-			// Today (Today CN desktop) keeps its conversations in a Chromium
-			// IndexedDB LevelDB directory under %APPDATA%\Today CN. A change to
-			// any file in the directory re-reads the store whole: canonical
-			// messages are overwritten and superseded in place, so it is a
-			// full-store rewrite kind and never appended.
-			Name: "today", Load: LoadToday, Files: TodayFiles,
-			Kinds: []FileKind{{
-				Name:      "today",
-				Match:     IsTodayLevelDbFile,
-				Parse:     fullParse(ParseTodayFile),
-				ParseFrom: dbParseFrom(ParseTodayFile, ParseTodayFileSince),
-				FullStore: true,
-			}},
-		},
-		{
 			Name: "codex", Load: LoadCodex, Files: CodexFiles,
 			Kinds: []FileKind{
 				{
@@ -1100,6 +1085,22 @@ func harnessTable() []Harness { //nolint:funlen // one entry per supported harne
 				Match:   FreeHandUnderRoot,
 				Parse:   fullParse(ParseFreeHandSession),
 				Sidecar: besideSidecar("session.json"),
+			}},
+		},
+		{
+			// Today (Today CN desktop) keeps its conversations in a Chromium
+			// IndexedDB LevelDB directory under %APPDATA%\Today CN. A change to
+			// any file in the directory re-reads the store whole: canonical
+			// messages are overwritten and superseded in place, so it is a
+			// full-store rewrite kind and never appended. Last in the table so
+			// the filter's first four names stay the flagship agents.
+			Name: "today", Load: LoadToday, Files: TodayFiles,
+			Kinds: []FileKind{{
+				Name:      "today",
+				Match:     IsTodayLevelDbFile,
+				Parse:     fullParse(ParseTodayFile),
+				ParseFrom: dbParseFrom(ParseTodayFile, ParseTodayFileSince),
+				FullStore: true,
 			}},
 		},
 		{

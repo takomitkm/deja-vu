@@ -241,7 +241,7 @@ Référence : [commandes CLI](https://vshulcz.github.io/deja-vu/guide/commands.h
 Les 56 agents de programmation pris en charge partagent le même index, le même CLI et le même serveur MCP (`DEJA_*_ROOT` et variables d'environnement natives sont respectées ; [registre des formats de session](https://vshulcz.github.io/deja-vu/registry/README.html)). TRAE IDE chiffre sa base de discussions ; `deja install trae-ide` configure MCP et les skills (et les hooks via `trae-ide-auto` une fois activés dans l'IDE) sans lire les transcriptions.
 
 <!-- matrix:start -->
-Claude Code &middot; Codex CLI &middot; Cursor &middot; opencode &middot; Gemini CLI &middot; Antigravity &middot; OpenClaw &middot; Hermes &middot; Zed &middot; aider &middot; Amp &middot; Ante &middot; FreeHand &middot; Cherry Studio &middot; Claw Code &middot; Cline &middot; CodeArts Desktop &middot; CodeBuddy Code &middot; CodeWhale &middot; Command Code &middot; Continue &middot; Copilot CLI &middot; VS Code Copilot Chat &middot; Crush &middot; DeepSeek Harness &middot; Devin CLI &middot; Doubao &middot; gajae-code &middot; Goose &middot; Grok Build &middot; JetBrains AI Assistant &middot; Junie &middot; Kilo Code &middot; Kimchi Coding &middot; Kimi Code &middot; Kiro &middot; MiniMax Code &middot; MiMo-Code &middot; Muse Code &middot; TeleAgent &middot; Omnigent &middot; omp (Oh My Pi) &middot; Orca &middot; pi &middot; prime-agent (PrimeIntellect) &middot; Qoder &middot; Qwen Code &middot; GigaCode CLI &middot; Reasonix &middot; Roo Code &middot; Senpi &middot; Today CN &middot; TRAE CLI &middot; Windsurf / Devin Desktop &middot; ZCode &middot; Zenflow.
+Claude Code &middot; Codex CLI &middot; Cursor &middot; opencode &middot; Gemini CLI &middot; Antigravity &middot; OpenClaw &middot; Hermes &middot; Zed &middot; aider &middot; Amp &middot; Ante &middot; FreeHand &middot; Cherry Studio &middot; Claw Code &middot; Cline &middot; CodeArts Desktop &middot; CodeBuddy Code &middot; CodeWhale &middot; Command Code &middot; Continue &middot; Copilot CLI &middot; VS Code Copilot Chat &middot; Crush &middot; DeepSeek Harness &middot; Devin CLI &middot; Doubao &middot; gajae-code &middot; Goose &middot; Grok Build &middot; JetBrains AI Assistant &middot; Junie &middot; Kilo Code &middot; Kimchi Coding &middot; Kimi Code &middot; Kiro &middot; MiniMax Code &middot; MiMo-Code &middot; Muse Code &middot; TeleAgent &middot; Omnigent &middot; omp (Oh My Pi) &middot; Orca &middot; pi &middot; prime-agent (PrimeIntellect) &middot; Qoder &middot; Qwen Code &middot; GigaCode CLI &middot; Reasonix &middot; Roo Code &middot; Senpi &middot; TRAE CLI &middot; Windsurf / Devin Desktop &middot; ZCode &middot; Zenflow &middot; Today CN.
 
 <details>
 <summary>Fonctionnalités par agent</summary>
@@ -298,12 +298,12 @@ Claude Code &middot; Codex CLI &middot; Cursor &middot; opencode &middot; Gemini
 | Reasonix | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | zstd for 1.x sessions |
 | Roo Code | ✅ | ✕ | ✅ | ✅ | ✅ | coller | roo CLI (editor tasks reopen in the editor) |
 | Senpi | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | none |
-| Today CN | ⚠ | ⚠ | ⚠ | ⚠ | ✕ | coller | — |
 | TRAE CLI | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | none |
 | Windsurf / Devin Desktop | ✅ | ⚠ | ✅ | ✅ | ✕ | coller | none |
 | ZCode | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | sqlite3 for the CLI database |
 | Zed | ✅ | ✕ | ✅ | ✅ | ✕ | coller | sqlite3 + zstd |
 | Zenflow | ⚠ | ⚠ | ⚠ | ⚠ | ✕ | coller | sqlite3 |
+| Today CN | ⚠ | ⚠ | ⚠ | ⚠ | ✕ | coller | — |
 
 ✅ fonctionne &middot; — possible, non implémenté &middot; ✕ absent de l’agent &middot; ⚠ en attente côté agent &middot; ? non vérifié
 
@@ -450,4 +450,4 @@ Signalez les bugs dans [GitHub Issues](https://github.com/vshulcz/deja-vu/issues
 
 MIT © [Vladislav Shulcz](https://github.com/vshulcz)
 
-<!-- source-sha256: 472fb6618cff460a -->
+<!-- source-sha256: 03b7cf1d206ce4ac -->

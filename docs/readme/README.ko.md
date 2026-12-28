@@ -242,7 +242,7 @@ $ deja "jwt refresh token"
 지원하는 55개 코딩 에이전트가 모두 하나의 인덱스, CLI, MCP 서버를 공유합니다(`DEJA_*_ROOT` 및 업스트림 경로 환경 변수 지원, [세션 형식 레지스트리](https://vshulcz.github.io/deja-vu/registry/README.html)). TRAE IDE 로그는 암호화된 DB에 저장되므로 `deja install trae-ide`는 로그 수집 없이 MCP와 스킬(`trae-ide-auto`로 훅 추가 가능)을 연결합니다.
 
 <!-- matrix:start -->
-Claude Code &middot; Codex CLI &middot; Cursor &middot; opencode &middot; Gemini CLI &middot; Antigravity &middot; OpenClaw &middot; Hermes &middot; Zed &middot; aider &middot; Amp &middot; Ante &middot; FreeHand &middot; Cherry Studio &middot; Claw Code &middot; Cline &middot; CodeArts Desktop &middot; CodeBuddy Code &middot; CodeWhale &middot; Command Code &middot; Continue &middot; Copilot CLI &middot; VS Code Copilot Chat &middot; Crush &middot; DeepSeek Harness &middot; Devin CLI &middot; Doubao &middot; gajae-code &middot; Goose &middot; Grok Build &middot; JetBrains AI Assistant &middot; Junie &middot; Kilo Code &middot; Kimchi Coding &middot; Kimi Code &middot; Kiro &middot; MiniMax Code &middot; MiMo-Code &middot; Muse Code &middot; TeleAgent &middot; Omnigent &middot; omp (Oh My Pi) &middot; Orca &middot; pi &middot; prime-agent (PrimeIntellect) &middot; Qoder &middot; Qwen Code &middot; GigaCode CLI &middot; Reasonix &middot; Roo Code &middot; Senpi &middot; Today CN &middot; TRAE CLI &middot; Windsurf / Devin Desktop &middot; ZCode &middot; Zenflow.
+Claude Code &middot; Codex CLI &middot; Cursor &middot; opencode &middot; Gemini CLI &middot; Antigravity &middot; OpenClaw &middot; Hermes &middot; Zed &middot; aider &middot; Amp &middot; Ante &middot; FreeHand &middot; Cherry Studio &middot; Claw Code &middot; Cline &middot; CodeArts Desktop &middot; CodeBuddy Code &middot; CodeWhale &middot; Command Code &middot; Continue &middot; Copilot CLI &middot; VS Code Copilot Chat &middot; Crush &middot; DeepSeek Harness &middot; Devin CLI &middot; Doubao &middot; gajae-code &middot; Goose &middot; Grok Build &middot; JetBrains AI Assistant &middot; Junie &middot; Kilo Code &middot; Kimchi Coding &middot; Kimi Code &middot; Kiro &middot; MiniMax Code &middot; MiMo-Code &middot; Muse Code &middot; TeleAgent &middot; Omnigent &middot; omp (Oh My Pi) &middot; Orca &middot; pi &middot; prime-agent (PrimeIntellect) &middot; Qoder &middot; Qwen Code &middot; GigaCode CLI &middot; Reasonix &middot; Roo Code &middot; Senpi &middot; TRAE CLI &middot; Windsurf / Devin Desktop &middot; ZCode &middot; Zenflow &middot; Today CN.
 
 <details>
 <summary>에이전트별 지원 기능</summary>
@@ -299,12 +299,12 @@ Claude Code &middot; Codex CLI &middot; Cursor &middot; opencode &middot; Gemini
 | Reasonix | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | zstd for 1.x sessions |
 | Roo Code | ✅ | ✕ | ✅ | ✅ | ✅ | 붙여넣기 | roo CLI (editor tasks reopen in the editor) |
 | Senpi | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | none |
-| Today CN | ⚠ | ⚠ | ⚠ | ⚠ | ✕ | 붙여넣기 | — |
 | TRAE CLI | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | none |
 | Windsurf / Devin Desktop | ✅ | ⚠ | ✅ | ✅ | ✕ | 붙여넣기 | none |
 | ZCode | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | sqlite3 for the CLI database |
 | Zed | ✅ | ✕ | ✅ | ✅ | ✕ | 붙여넣기 | sqlite3 + zstd |
 | Zenflow | ⚠ | ⚠ | ⚠ | ⚠ | ✕ | 붙여넣기 | sqlite3 |
+| Today CN | ⚠ | ⚠ | ⚠ | ⚠ | ✕ | 붙여넣기 | — |
 
 ✅ 동작 &middot; — 가능하나 미구현 &middot; ✕ 에이전트에 해당 기능 없음 &middot; ⚠ 상위 도구 대기 &middot; ? 미조사
 
@@ -451,4 +451,4 @@ PR을 열기 전에 `make build test lint`를 실행하세요. 자세한 내용�
 
 MIT © [Vladislav Shulcz](https://github.com/vshulcz)
 
-<!-- source-sha256: 472fb6618cff460a -->
+<!-- source-sha256: 03b7cf1d206ce4ac -->

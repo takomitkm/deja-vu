@@ -241,7 +241,7 @@ $ deja "jwt refresh token"
 सभी 55 समर्थित कोडिंग एजेंट्स एक ही इंडेक्स, CLI और MCP सर्वर साझा करते हैं (`DEJA_*_ROOT` और अपस्ट्रीम एनवायरनमेंट वेरिएबल्स माने जाते हैं; [सेशन फॉर्मेट रजिस्ट्री](https://vshulcz.github.io/deja-vu/registry/README.html))। TRAE IDE अपने चैट डेटाबेस को एन्क्रिप्ट करता है, इसलिए `deja install trae-ide` बिना ट्रांसक्रिप्ट पढ़े MCP और skills सेटअप करता है (IDE में चालू करने पर `trae-ide-auto` hooks भी जोड़ता है)।
 
 <!-- matrix:start -->
-Claude Code &middot; Codex CLI &middot; Cursor &middot; opencode &middot; Gemini CLI &middot; Antigravity &middot; OpenClaw &middot; Hermes &middot; Zed &middot; aider &middot; Amp &middot; Ante &middot; FreeHand &middot; Cherry Studio &middot; Claw Code &middot; Cline &middot; CodeArts Desktop &middot; CodeBuddy Code &middot; CodeWhale &middot; Command Code &middot; Continue &middot; Copilot CLI &middot; VS Code Copilot Chat &middot; Crush &middot; DeepSeek Harness &middot; Devin CLI &middot; Doubao &middot; gajae-code &middot; Goose &middot; Grok Build &middot; JetBrains AI Assistant &middot; Junie &middot; Kilo Code &middot; Kimchi Coding &middot; Kimi Code &middot; Kiro &middot; MiniMax Code &middot; MiMo-Code &middot; Muse Code &middot; TeleAgent &middot; Omnigent &middot; omp (Oh My Pi) &middot; Orca &middot; pi &middot; prime-agent (PrimeIntellect) &middot; Qoder &middot; Qwen Code &middot; GigaCode CLI &middot; Reasonix &middot; Roo Code &middot; Senpi &middot; Today CN &middot; TRAE CLI &middot; Windsurf / Devin Desktop &middot; ZCode &middot; Zenflow.
+Claude Code &middot; Codex CLI &middot; Cursor &middot; opencode &middot; Gemini CLI &middot; Antigravity &middot; OpenClaw &middot; Hermes &middot; Zed &middot; aider &middot; Amp &middot; Ante &middot; FreeHand &middot; Cherry Studio &middot; Claw Code &middot; Cline &middot; CodeArts Desktop &middot; CodeBuddy Code &middot; CodeWhale &middot; Command Code &middot; Continue &middot; Copilot CLI &middot; VS Code Copilot Chat &middot; Crush &middot; DeepSeek Harness &middot; Devin CLI &middot; Doubao &middot; gajae-code &middot; Goose &middot; Grok Build &middot; JetBrains AI Assistant &middot; Junie &middot; Kilo Code &middot; Kimchi Coding &middot; Kimi Code &middot; Kiro &middot; MiniMax Code &middot; MiMo-Code &middot; Muse Code &middot; TeleAgent &middot; Omnigent &middot; omp (Oh My Pi) &middot; Orca &middot; pi &middot; prime-agent (PrimeIntellect) &middot; Qoder &middot; Qwen Code &middot; GigaCode CLI &middot; Reasonix &middot; Roo Code &middot; Senpi &middot; TRAE CLI &middot; Windsurf / Devin Desktop &middot; ZCode &middot; Zenflow &middot; Today CN.
 
 <details>
 <summary>हर एजेंट क्या सपोर्ट करता है</summary>
@@ -298,12 +298,12 @@ Claude Code &middot; Codex CLI &middot; Cursor &middot; opencode &middot; Gemini
 | Reasonix | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | zstd for 1.x sessions |
 | Roo Code | ✅ | ✕ | ✅ | ✅ | ✅ | पेस्ट | roo CLI (editor tasks reopen in the editor) |
 | Senpi | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | none |
-| Today CN | ⚠ | ⚠ | ⚠ | ⚠ | ✕ | पेस्ट | — |
 | TRAE CLI | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | none |
 | Windsurf / Devin Desktop | ✅ | ⚠ | ✅ | ✅ | ✕ | पेस्ट | none |
 | ZCode | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | sqlite3 for the CLI database |
 | Zed | ✅ | ✕ | ✅ | ✅ | ✕ | पेस्ट | sqlite3 + zstd |
 | Zenflow | ⚠ | ⚠ | ⚠ | ⚠ | ✕ | पेस्ट | sqlite3 |
+| Today CN | ⚠ | ⚠ | ⚠ | ⚠ | ✕ | पेस्ट | — |
 
 ✅ काम करता है &middot; — संभव, अभी बना नहीं &middot; ✕ एजेंट में सुविधा नहीं &middot; ⚠ अपस्ट्रीम प्रतीक्षारत &middot; ? जांचा नहीं
 
@@ -450,4 +450,4 @@ PR से पहले `make build test lint` चलाएं; देखें [
 
 MIT © [Vladislav Shulcz](https://github.com/vshulcz)
 
-<!-- source-sha256: 472fb6618cff460a -->
+<!-- source-sha256: 03b7cf1d206ce4ac -->

@@ -227,7 +227,7 @@
 <p>Claw Code does not expose a user <code>statusLine</code> hook in its terminal chrome, so <code>deja</code> leaves status output out.</p>
 
 <h2>The part that is not about Claw Code</h2>
-<p>The local BM25 index (<code>~/.cache/deja/index.db</code>) covers every agent's transcripts on the machine — fifty-five of them today, <a href="where-sessions-are-stored.html">each in its own format</a> — so fixes recorded in Claude Code, Codex, or opencode answer questions inside Claw Code, and vice versa. <a href="privacy.html">Indexing and search stay local</a>, with API keys and tokens scrubbed as the index is built.</p>
+<p>The local BM25 index (<code>~/.cache/deja/index.db</code>) covers every agent's transcripts on the machine — fifty-six of them today, <a href="where-sessions-are-stored.html">each in its own format</a> — so fixes recorded in Claude Code, Codex, or opencode answer questions inside Claw Code, and vice versa. <a href="privacy.html">Indexing and search stay local</a>, with API keys and tokens scrubbed as the index is built.</p>
 
 <h2>Repository memory &amp; handoff</h2>
 <p>Share vetted project decisions, gotchas, and handoffs through a dedicated team git repository (<code>deja team init --remote &lt;url&gt;</code>, <code>deja remember --scope team</code>, <code>deja team sync</code>). Entries are scrubbed before write, stored in per-member JSONL shards under <code>~/.config/deja/teams/</code>, and loaded with trust tiers (<code>{"activations":{"auto":{"team":false}}}</code> in the trust policy keeps them out of hooks). See <a href="team-memory.html">team memory</a>.</p>

@@ -8,7 +8,7 @@
 
 **[★ vshulcz/deja-vu](https://github.com/vshulcz/deja-vu)** 扩展 · [中文主文档](../../../docs/readme/README.zh.md) · [在线文档](https://vshulcz.github.io/deja-vu/zh/) · [在线演示](https://vshulcz.github.io/deja-vu/view/) · [评测](https://vshulcz.github.io/deja-vu/guide/benchmarks.html) · [与同类对比](https://vshulcz.github.io/deja-vu/guide/compare.html)
 
-> 面向 Claude Code、Codex、Cursor、Gemini CLI、OpenClaw、Hermes 及其他五十四个智能体的本机跨工具会话记忆索引（零大模型依赖、单 Go 二进制）。
+> 面向 Claude Code、Codex、Cursor、Gemini CLI、OpenClaw、Hermes 及其他五十五个智能体的本机跨工具会话记忆索引（零大模型依赖、单 Go 二进制）。
 
 ![deja-vu 演示](https://raw.githubusercontent.com/vshulcz/deja-vu/main/assets/demo.gif)
 
@@ -102,4 +102,4 @@ deja blame internal/auth/jwt.go:42   # 追踪代码行来源会话
 
 [deja-vu](https://github.com/vshulcz/deja-vu) 生态组件。MIT 协议。
 
-<!-- source-sha256: 404716732c0b8f7e -->
+<!-- source-sha256: e1a438c3a973693c -->
