@@ -101,10 +101,11 @@ func TestSQLiteRegistryDBBacked(t *testing.T) {
 		{"omnigent", "omnigent", sources.OmnigentDB()},
 		{"orca", "orca", sources.OrcaDB()},
 		{"zenflow", "zenflow", sources.ZenflowDB()},
+		{"autoclaw", "autoclaw", filepath.Join(sources.AutoClawRoots()[0], "accounts", "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", "runtime", "runtime.sqlite")},
 	}
 
-	if len(dbStores) != 18 {
-		t.Fatalf("expected 18 SQLite stores, got %d", len(dbStores))
+	if len(dbStores) != 19 {
+		t.Fatalf("expected 19 SQLite stores, got %d", len(dbStores))
 	}
 
 	for _, tc := range dbStores {
@@ -154,8 +155,8 @@ func TestSQLiteRegistryDBBacked(t *testing.T) {
 			}
 		}
 	}
-	if dbCount != 18 {
-		t.Fatalf("total IsDBBacked() kinds in Registry() = %d, want 18", dbCount)
+	if dbCount != 19 {
+		t.Fatalf("total IsDBBacked() kinds in Registry() = %d, want 19", dbCount)
 	}
 }
 

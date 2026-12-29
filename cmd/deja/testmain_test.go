@@ -51,6 +51,7 @@ func TestMain(m *testing.M) {
 		"AIDER_CHAT_HISTORY_FILE":  "",
 		"AIDER_READ":               "",
 		"AIDER_GIT":                "",
+		"ZWORK_USER_DATA":          "",
 		"XDG_CONFIG_HOME":          "",
 		"XDG_CACHE_HOME":           "",
 		"XDG_DATA_HOME":            "",

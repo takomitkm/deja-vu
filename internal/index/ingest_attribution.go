@@ -777,7 +777,7 @@ func rereadsWholeSessions(p string) bool {
 		// it, and adding that to what the index held doubled the turns. Its
 		// counts start over with each pass, the goose trade above.
 		return true
-	case "grok", "zed", "hermes", "openclaw", "crush", "claude", "omnigent", "orca", "zenflow", "kiro", "devin":
+	case "grok", "zed", "hermes", "openclaw", "crush", "claude", "omnigent", "orca", "zenflow", "kiro", "devin", "autoclaw":
 		// The same shape: each asks for the sessions touched since the stamp
 		// and hands them back whole, so what comes back replaces what the
 		// index holds for that key rather than adding to it (#2075). The
@@ -979,6 +979,10 @@ func resolveStorePaths() map[string]string {
 	}
 	for _, db := range sources.TeleAgentSessionFiles() {
 		out[db] = "teleagent"
+	}
+	// One store per AutoClaw account, each read from its own watermark.
+	for _, db := range sources.AutoClawDBs() {
+		out[db] = "autoclaw"
 	}
 	if cm := sources.ClaudeMemDBPath(); cm != "" {
 		out[cm] = "claude"

@@ -83,10 +83,16 @@ func diagUnusableRecord(path, id, reason string) {
 
 // SkippedNoun names the unit a harness's skip count is in. The JSONL readers
 // skip lines; Zed skips threads, rows of one database, and "2 lines skipped"
-// sent the reader looking for lines that do not exist (#4341).
+// sent the reader looking for lines that do not exist (#4341). AutoClaw's
+// bounded metadata read is the same shape: what it stops at is a session's
+// metadata row, so "1 line skipped" on a SQLite store would send the reader
+// hunting for a line the store has no notion of.
 func SkippedNoun(harness string) string {
-	if harness == "zed" {
+	switch harness {
+	case "zed":
 		return "thread"
+	case "autoclaw":
+		return "session"
 	}
 	return "line"
 }

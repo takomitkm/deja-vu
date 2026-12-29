@@ -745,6 +745,16 @@ func ingestioConformanceSpecs() map[string]ingestioKindSpec {
 				return root, filepath.Join("s1", "transcript.json"), ""
 			},
 		},
+		"autoclaw/autoclaw": {
+			setup: func(t *testing.T, tmp string) (string, string, string) {
+				t.Helper()
+				root := filepath.Join(tmp, "autoclaw")
+				t.Setenv("DEJA_AUTOCLAW_ROOT", root)
+				rel := filepath.Join("accounts", "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", "runtime", "runtime.sqlite")
+				mustWriteFile(t, filepath.Join(root, rel), nil)
+				return root, rel, ""
+			},
+		},
 		"deja/deja": {
 			setup: func(t *testing.T, tmp string) (string, string, string) {
 				t.Helper()

@@ -396,7 +396,7 @@ func doctorSQLite3() doctorComponent {
 // storeNeedsSQLite3 names the harnesses deja reads through the sqlite3 CLI.
 func storeNeedsSQLite3(name string) bool {
 	switch name {
-	case "opencode", "cursor", "grok", "hermes", "goose", "zed", "kilocode", "zcode", "mimo", "teleagent", "omnigent", "orca", "zenflow":
+	case "opencode", "cursor", "grok", "hermes", "goose", "zed", "kilocode", "zcode", "mimo", "teleagent", "omnigent", "orca", "zenflow", "autoclaw":
 		return true
 	}
 	return false
@@ -456,6 +456,7 @@ func doctorStoreChecks() []doctorStoreCheck {
 		{"codex", sources.CodexRoots(), sources.CodexFiles, parseDoctorCodex},
 		{"codearts", []string{sources.CodeArtsRoot()}, sources.CodeArtsFiles, sources.ParseCodeArtsFile},
 		{"doubao", []string{sources.DoubaoRoot()}, sources.DoubaoFiles, sources.ParseDoubaoFile},
+		{"autoclaw", sources.AutoClawRoots(), sources.AutoClawDBs, sources.ParseAutoClawDBNewest},
 		{"trae", []string{sources.TraeRoot()}, sources.TraeFiles, parseDoctorTrae},
 		{"opencode", []string{sources.OpencodeDB()}, func() []string { return presentDoctorFile(sources.OpencodeDB()) }, doctorProbeOpencode},
 		{"aider", aiderPaths, sources.AiderFiles, sources.ParseAiderFile},

@@ -38,6 +38,17 @@
       "indexed_sessions": 0
     },
     {
+      "name": "autoclaw",
+      "state": "missing",
+      "paths": [
+        "<tmp>/home/.config/AutoClaw",
+        "<tmp>/home/.config/AutoClaw-official",
+        "<tmp>/home/.config/AutoClaw-oversea-official"
+      ],
+      "files": 0,
+      "indexed_sessions": 0
+    },
+    {
       "name": "trae",
       "state": "missing",
       "paths": [

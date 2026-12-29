@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en" class="no-js">
+<head>
+<script>document.documentElement.className=document.documentElement.className.replace("no-js","js")</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Where AutoClaw stores its history — session format</title>
+<meta name="description" content="Where AutoClaw writes its conversation history on disk, what the files contain, the quirks deja found in them, and when the format was last verified against a real store.">
+<link rel="canonical" href="https://vshulcz.github.io/deja-vu/registry/autoclaw.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Where AutoClaw stores its history — session format">
+<meta property="og:description" content="Where AutoClaw writes its conversation history on disk, what the files contain, the quirks deja found in them, and when the format was last verified against a real store.">
+<meta property="og:url" content="https://vshulcz.github.io/deja-vu/registry/autoclaw.html">
+<meta property="og:image" content="https://vshulcz.github.io/deja-vu/assets/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" sizes="16x16" href="../assets/favicon.svg">
+<link rel="icon" type="image/svg+xml" sizes="any" href="../assets/icon.svg">
+<link rel="stylesheet" href="../assets/site.css">
+<meta name="author" content="vshulcz">
+<meta name="robots" content="noindex,follow">
+<meta name="theme-color" content="#0d0b16">
+<meta name="color-scheme" content="dark light">
+<meta property="og:site_name" content="deja-vu">
+<meta name="twitter:title" content="Where AutoClaw stores its history — session format">
+<meta name="twitter:description" content="Where AutoClaw writes its conversation history on disk, what the files contain, the quirks deja found in them, and when the format was last verified against a real store.">
+<meta name="twitter:image" content="https://vshulcz.github.io/deja-vu/assets/og.png">
+<link rel="apple-touch-icon" href="../assets/icon.svg">
+<link rel="sitemap" type="application/xml" href="https://vshulcz.github.io/deja-vu/sitemap.xml">
+<link rel="describedby" type="text/markdown" href="https://vshulcz.github.io/deja-vu/llms.txt">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Person","name":"vshulcz"},"description":"Where AutoClaw writes its conversation history on disk, what the files contain, the quirks deja found in them, and when the format was last verified against a real store.","headline":"AutoClaw (zwork desktop)","inLanguage":"en","isPartOf":{"@type":"WebSite","name":"deja-vu","url":"https://vshulcz.github.io/deja-vu/"},"publisher":{"@type":"Person","name":"vshulcz"},"url":"https://vshulcz.github.io/deja-vu/registry/autoclaw.html"}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://vshulcz.github.io/deja-vu/","name":"deja-vu","position":1},{"@type":"ListItem","item":"https://vshulcz.github.io/deja-vu/guide/harnesses.html","name":"Harnesses","position":2},{"@type":"ListItem","item":"https://vshulcz.github.io/deja-vu/registry/autoclaw.html","name":"AutoClaw (zwork desktop)","position":3}]}</script>
+</head>
+<body>
+<div class="glow"></div>
+<nav><a class="brand" href="../"><img src="../assets/icon.svg" alt="" width="22" height="22">deja-vu</a><span class="spacer"></span><a class="lnk" href="../">Home</a><a class="lnk" href="../guide/getting-started.html">Docs</a><a class="nav-cta" href="https://github.com/vshulcz/deja-vu"><span class="star-ic" aria-hidden="true">★</span>GitHub</a></nav>
+<div class="wrap"><div class="doc">
+<aside><a href="../">&larr; deja-vu</a><div class="grp">Guide</div><a href="../guide/getting-started.html">Getting started</a><a href="../guide/harnesses.html">Harnesses</a><div class="grp">Session formats</div><a href="README.html">All formats</a><a href="aider.html">aider</a><a href="amp.html">Amp</a><a href="ante.html">Ante</a><a href="antigravity.html">Antigravity</a><a href="autoclaw.html" aria-current="page">AutoClaw</a><a href="cherrystudio.html">Cherry Studio</a><a href="claude-code.html">Claude Code</a><a href="clawcode.html">Claw Code</a><a href="cline.html">Cline</a><a href="codearts.html">CodeArts Desktop</a><a href="codebuddy.html">CodeBuddy Code</a><a href="codewhale.html">CodeWhale</a><a href="codex.html">Codex CLI</a><a href="commandcode.html">Command Code</a><a href="continue.html">Continue</a><a href="copilot.html">Copilot CLI</a><a href="crush.html">Crush</a><a href="cursor.html">Cursor</a><a href="deepseek.html">DeepSeek Harness</a><a href="devin.html">Devin CLI</a><a href="doubao.html">Doubao</a><a href="freehand.html">FreeHand</a><a href="gjc.html">gajae-code</a><a href="gemini.html">Gemini CLI</a><a href="gigacode.html">GigaCode CLI</a><a href="goose.html">Goose</a><a href="grok.html">Grok Build</a><a href="hermes.html">Hermes</a><a href="jetbrains.html">JetBrains AI Assistant</a><a href="junie.html">Junie</a><a href="kilocode.html">Kilo Code</a><a href="kimchi.html">Kimchi Coding</a><a href="kimi.html">Kimi Code</a><a href="kiro.html">Kiro</a><a href="mimo.html">MiMo-Code</a><a href="mcode.html">MiniMax Code</a><a href="muse.html">Muse Code</a><a href="omnigent.html">Omnigent</a><a href="omp.html">omp (Oh My Pi)</a><a href="openclaw.html">OpenClaw</a><a href="opencode.html">opencode</a><a href="orca.html">Orca</a><a href="pi.html">pi</a><a href="prime.html">prime-agent (PrimeIntellect)</a><a href="qoder.html">Qoder</a><a href="qwen.html">Qwen Code</a><a href="reasonix.html">Reasonix</a><a href="roo.html">Roo Code</a><a href="senpi.html">Senpi</a><a href="teleagent.html">TeleAgent</a><a href="trae.html">TRAE CLI</a><a href="copilot-chat.html">VS Code Copilot Chat</a><a href="windsurf.html">Windsurf / Devin Desktop</a><a href="zcode.html">ZCode</a><a href="zed.html">Zed</a><a href="zenflow.html">Zenflow</a></aside>
+<article>
+<h1>AutoClaw (zwork desktop)</h1>
+<ul>
+<li><strong>ID</strong>: <code>autoclaw</code></li>
+<li><strong>Store</strong>: <code>%APPDATA%\AutoClaw\accounts\&lt;account&gt;\runtime\runtime.sqlite</code>, <code>%APPDATA%\AutoClaw-official\accounts\&lt;account&gt;\runtime\runtime.sqlite</code> and <code>%APPDATA%\AutoClaw-oversea-official\accounts\&lt;account&gt;\runtime\runtime.sqlite</code> on Windows; <code>~/Library/Application Support/&lt;channel&gt;/accounts/&lt;account&gt;/runtime/runtime.sqlite</code> on macOS and <code>~/.config/&lt;channel&gt;/accounts/&lt;account&gt;/runtime/runtime.sqlite</code> on Linux. Older builds use <code>&lt;userData&gt;/runtime/runtime.sqlite</code></li>
+<li><strong>Read overrides</strong>: <code>DEJA_AUTOCLAW_ROOT</code> (or <code>ZWORK_USER_DATA</code>) replaces the channel list with one user-data root</li>
+<li><strong>Format</strong>: WAL SQLite — <code>work_sessions</code>, <code>work_runs</code>, <code>work_workspace_folders</code>, and <code>neutral_session_entries</code> carrying <code>neutral-session-entry-v2</code> JSON envelopes</li>
+<li><strong>Needs</strong>: nothing extra</li>
+</ul>
+<p>AutoClaw (Zhipu&#39;s zwork desktop, 2.7.0) writes one SQLite store per account under the Electron user-data root. The same product ships under three channel directory names — <code>AutoClaw</code>, <code>AutoClaw-official</code> and <code>AutoClaw-oversea-official</code> — and all three are scanned under the platform&#39;s user-data base (<code>%APPDATA%</code> on Windows, <code>~/Library/Application Support</code> on macOS, <code>${XDG_CONFIG_HOME:-~/.config}</code> on Linux); <code>%LOCALAPPDATA%\AutoClaw 2</code> holds only logs. <code>traces/&lt;sessionId&gt;/transcript-&lt;runId&gt;.jsonl</code> beside the database holds run traces, not the neutral entry stream.</p>
+<p>Each <code>neutral_session_entries.payload</code> is <code>{&#34;schemaVersion&#34;:&#34;neutral-session-entry-v2&#34;,&#34;producer&#34;:...,&#34;data&#34;:...}</code>, ordered by <code>session_seq</code>. The nine <code>entry_type</code> values are <code>request</code>, <code>attachment</code>, <code>resource</code>, <code>reasoning</code>, <code>assistant</code>, <code>tool_call</code>, <code>tool_result</code>, <code>compaction</code>, and <code>answer</code>.</p>
+<p>The important quirk is that one assistant turn is materialised as multiple independent rows: a <code>reasoning</code> projection, an <code>assistant</code> row carrying the <code>content</code> blocks and <code>toolCalls</code>, and an <code>answer</code> projection when the turn finishes the run. Their bodies repeat the assistant&#39;s content verbatim. deja folds those projections so each turn stays one assistant message; tool calls are declared by the assistant row, and <code>tool_result</code> rows are paired by <code>toolCallId</code> to charge failures to the originating call. Orphan results record a failure without inventing a call count. Reasoning blocks are folded too, with their length retained as a token-reasoning estimate.</p>
+<p>Session titles come from <code>work_sessions.title</code>; the project name comes from <code>work_workspace_folders.folder_path</code> or <code>work_runs.workspace_root</code>. Deleted rows (<code>deleted_at</code> set) are skipped. Because the reader uses the <code>sqlite3</code> CLI in read-only mode, WAL sidecars are honoured without modifying the store. A damaged account store is isolated from the other accounts.</p>
+<p>The synthetic fixture in <a href="../../fixtures/registry/autoclaw/make_runtime.sql"><code>fixtures/registry/autoclaw/make_runtime.sql</code></a> builds a small store with projections, a failed tool call, an orphan result, a compaction summary, and a malformed payload.</p>
+<p><strong>Last verified:</strong> 2026-12-27 against zwork 2.7.0</p>
+
+<hr>
+<p>deja reads this format and 55 others, and turns what it finds into memory your
+agents can search. See the <a href="../guide/harnesses.html">harness matrix</a> for what is
+wired where, or <a href="../guide/getting-started.html">install it</a> and search your own
+history.</p>
+<p class="star-cta">Found this useful? <a href="https://github.com/vshulcz/deja-vu">Star deja-vu on GitHub</a>.</p>
+</article>
+</div>
+</div>
+<footer>deja-vu is MIT-licensed and runs on your machine. <a href="https://github.com/vshulcz/deja-vu">Source on GitHub</a> · <a href="../">Home</a></footer>
+<script src="../assets/guide.js" defer></script>
+</body>
+</html>

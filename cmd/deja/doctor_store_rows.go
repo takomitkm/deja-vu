@@ -283,6 +283,11 @@ func (r *doctorStoreRows) laterStores(sqlite bool) {
 	// Electron user-data root.
 	doubaoRoot := sources.DoubaoRoot()
 	r.files("doubao", doubaoRoot, doctorExists(doubaoRoot), sources.DoubaoFiles())
+	// AutoClaw (zwork desktop): one WAL runtime.sqlite per account under each
+	// release-channel user-data root.
+	acRoots := sources.AutoClawRoots()
+	r.filesSkippingIn("autoclaw", strings.Join(acRoots, string(os.PathListSeparator)), acRoots,
+		doctorAnyExists(acRoots), sources.AutoClawDBs(), nil)
 	senpiRoot := sources.SenpiRoot()
 	r.files("senpi", senpiRoot, doctorExists(senpiRoot), sources.SenpiSessionFiles())
 	kimchiRoot := sources.KimchiRoot()
