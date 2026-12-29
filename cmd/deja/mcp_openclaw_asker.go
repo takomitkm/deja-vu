@@ -308,6 +308,10 @@ var mcpClientPrefixHarnesses = []struct {
 	{"codex", []string{"codex"}},
 	{"cursor", []string{"cursor"}},
 	{"gemini", []string{"gemini"}},
+	// "qwenwork" must precede the broader "qwen" rule: Qwen Work is its own
+	// harness, and a prefix match on "qwen" would swallow qwenwork,
+	// qwenwork-cli and qwenwork_code into the separate Qwen Code product.
+	{"qwenwork", []string{"qwenwork"}},
 	{"qwen", []string{"qwen"}},
 	{"gigacode", []string{"gigacode"}},
 	{"opencode", []string{"opencode"}},

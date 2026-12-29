@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en" class="no-js">
+<head>
+<script>document.documentElement.className=document.documentElement.className.replace("no-js","js")</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Where Qwen Work stores its history — session format</title>
+<meta name="description" content="Where Qwen Work writes its conversation history on disk, what the files contain, the quirks deja found in them, and when the format was last verified against a real store.">
+<link rel="canonical" href="https://vshulcz.github.io/deja-vu/registry/qwenwork.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Where Qwen Work stores its history — session format">
+<meta property="og:description" content="Where Qwen Work writes its conversation history on disk, what the files contain, the quirks deja found in them, and when the format was last verified against a real store.">
+<meta property="og:url" content="https://vshulcz.github.io/deja-vu/registry/qwenwork.html">
+<meta property="og:image" content="https://vshulcz.github.io/deja-vu/assets/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" sizes="16x16" href="../assets/favicon.svg">
+<link rel="icon" type="image/svg+xml" sizes="any" href="../assets/icon.svg">
+<link rel="stylesheet" href="../assets/site.css">
+<meta name="author" content="vshulcz">
+<meta name="robots" content="noindex,follow">
+<meta name="theme-color" content="#0d0b16">
+<meta name="color-scheme" content="dark light">
+<meta property="og:site_name" content="deja-vu">
+<meta name="twitter:title" content="Where Qwen Work stores its history — session format">
+<meta name="twitter:description" content="Where Qwen Work writes its conversation history on disk, what the files contain, the quirks deja found in them, and when the format was last verified against a real store.">
+<meta name="twitter:image" content="https://vshulcz.github.io/deja-vu/assets/og.png">
+<link rel="apple-touch-icon" href="../assets/icon.svg">
+<link rel="sitemap" type="application/xml" href="https://vshulcz.github.io/deja-vu/sitemap.xml">
+<link rel="describedby" type="text/markdown" href="https://vshulcz.github.io/deja-vu/llms.txt">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Person","name":"vshulcz"},"description":"Where Qwen Work writes its conversation history on disk, what the files contain, the quirks deja found in them, and when the format was last verified against a real store.","headline":"Qwen Work session format","inLanguage":"en","isPartOf":{"@type":"WebSite","name":"deja-vu","url":"https://vshulcz.github.io/deja-vu/"},"publisher":{"@type":"Person","name":"vshulcz"},"url":"https://vshulcz.github.io/deja-vu/registry/qwenwork.html"}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://vshulcz.github.io/deja-vu/","name":"deja-vu","position":1},{"@type":"ListItem","item":"https://vshulcz.github.io/deja-vu/guide/harnesses.html","name":"Harnesses","position":2},{"@type":"ListItem","item":"https://vshulcz.github.io/deja-vu/registry/qwenwork.html","name":"Qwen Work session format","position":3}]}</script>
+</head>
+<body>
+<div class="glow"></div>
+<nav><a class="brand" href="../"><img src="../assets/icon.svg" alt="" width="22" height="22">deja-vu</a><span class="spacer"></span><a class="lnk" href="../">Home</a><a class="lnk" href="../guide/getting-started.html">Docs</a><a class="nav-cta" href="https://github.com/vshulcz/deja-vu"><span class="star-ic" aria-hidden="true">★</span>GitHub</a></nav>
+<div class="wrap"><div class="doc">
+<aside><a href="../">&larr; deja-vu</a><div class="grp">Guide</div><a href="../guide/getting-started.html">Getting started</a><a href="../guide/harnesses.html">Harnesses</a><div class="grp">Session formats</div><a href="README.html">All formats</a><a href="aider.html">aider</a><a href="amp.html">Amp</a><a href="ante.html">Ante</a><a href="antigravity.html">Antigravity</a><a href="cherrystudio.html">Cherry Studio</a><a href="claude-code.html">Claude Code</a><a href="clawcode.html">Claw Code</a><a href="cline.html">Cline</a><a href="codearts.html">CodeArts Desktop</a><a href="codebuddy.html">CodeBuddy Code</a><a href="codewhale.html">CodeWhale</a><a href="codex.html">Codex CLI</a><a href="commandcode.html">Command Code</a><a href="continue.html">Continue</a><a href="copilot.html">Copilot CLI</a><a href="crush.html">Crush</a><a href="cursor.html">Cursor</a><a href="deepseek.html">DeepSeek Harness</a><a href="devin.html">Devin CLI</a><a href="doubao.html">Doubao</a><a href="freehand.html">FreeHand</a><a href="gjc.html">gajae-code</a><a href="gemini.html">Gemini CLI</a><a href="gigacode.html">GigaCode CLI</a><a href="goose.html">Goose</a><a href="grok.html">Grok Build</a><a href="hermes.html">Hermes</a><a href="jetbrains.html">JetBrains AI Assistant</a><a href="junie.html">Junie</a><a href="kilocode.html">Kilo Code</a><a href="kimchi.html">Kimchi Coding</a><a href="kimi.html">Kimi Code</a><a href="kiro.html">Kiro</a><a href="mimo.html">MiMo-Code</a><a href="mcode.html">MiniMax Code</a><a href="muse.html">Muse Code</a><a href="omnigent.html">Omnigent</a><a href="omp.html">omp (Oh My Pi)</a><a href="openclaw.html">OpenClaw</a><a href="opencode.html">opencode</a><a href="orca.html">Orca</a><a href="pi.html">pi</a><a href="prime.html">prime-agent (PrimeIntellect)</a><a href="qoder.html">Qoder</a><a href="qwen.html">Qwen Code</a><a href="qwenwork.html" aria-current="page">Qwen Work</a><a href="reasonix.html">Reasonix</a><a href="roo.html">Roo Code</a><a href="senpi.html">Senpi</a><a href="teleagent.html">TeleAgent</a><a href="trae.html">TRAE CLI</a><a href="copilot-chat.html">VS Code Copilot Chat</a><a href="windsurf.html">Windsurf / Devin Desktop</a><a href="zcode.html">ZCode</a><a href="zed.html">Zed</a><a href="zenflow.html">Zenflow</a></aside>
+<article>
+<h1>Qwen Work session format</h1>
+<h2 id="store-and-files">Store and files</h2>
+<p>Qwen Work (千问办公, <code>QwenWorkCN</code> 2.9.1) is a separate desktop product from Qwen Code. It does not use <code>~/.qwen</code> and does not install into <code>~/.qwen/settings.json</code>. deja reads <strong>three storage generations side by side</strong>; none is dropped.</p>
+<p>Two configuration roots are read for the generations that live under the home directory:</p>
+<ul>
+<li><code>~/.qwenworkcn</code> — Qwen Work CN, the Chinese edition.</li>
+<li><code>~/.qwenwork</code> — the global Qwen Work edition (2.1.0 on this machine).</li>
+</ul>
+<p><code>DEJA_QWENWORK_ROOTS</code> replaces the root list with a path-list; <code>DEJA_QWENWORK_ROOT</code> adds one root for tests and imports.</p>
+<h3 id="gen1-legacy-jsonl-transcripts">gen1 — legacy JSONL transcripts</h3>
+<p>Earlier builds left Claude Code-shaped JSONL transcripts under <code>&lt;root&gt;/projects/&lt;slug&gt;/&lt;session-uuid&gt;.jsonl</code>. Those are still read so older sessions are not lost. The directory name is a mixed storage slug (task workspaces and <code>-sessions-&lt;hash&gt;-mnt</code> copies), never an encoded project path. Same-session copies across slugs are deduplicated by <code>sessionId</code> in the index.</p>
+<h3 id="gen2-flash-cli-qwenwork-db-sqlite-mirror">gen2 — flash-cli qwenwork.db (SQLite mirror)</h3>
+<p>On 2.9.1 the flash-cli engine keeps its own SQLite mirror of the conversations:</p>
+<pre><code>&lt;root&gt;/.harness/flash-cli/qwenwork/qwenwork.db</code></pre>
+<p>The older v2 identity tree can hold a copy at <code>&lt;root&gt;/v2/1/identities/&lt;id&gt;/qwapp/qwenwork.db</code>. <code>host-agent-responses.db</code> and <code>app-data/host-content.db</code> beside it are empty host coordination tables (<code>desk_turns</code>, <code>desk_input_admissions</code>, <code>session_content_snapshots</code>), not conversation bodies. <code>logs/sessions/.../segments/*.jsonl</code> and <code>app-data/com.qwenwork.qwoffice/logs/*.jsonl</code> are runtime diagnostics, also not transcripts.</p>
+<h3 id="gen3-app-data-agents-db-current-canonical-store">gen3 — app-data agents.db (current canonical store)</h3>
+<p>Newer 2.9.x builds keep the conversations in an Electron app-data SQLite store, outside the home roots:</p>
+<ul>
+<li><code>%APPDATA%\QwenWorkCN\data\agents.db</code> (windows) / <code>~/Library/Application Support/QwenWorkCN/data/agents.db</code> (darwin) / <code>${XDG_CONFIG_HOME:-~/.config}/QwenWorkCN/data/agents.db</code> (linux), and the same under <code>QwenWork</code> for the global edition.</li>
+<li><code>DEJA_QWENWORK_APPDATA</code> replaces the app-data base the two <code>data</code> directories are looked up in (tests and imports).</li>
+</ul>
+<h2 id="gen2-sqlite-records-qwenwork-db">gen2 SQLite records (qwenwork.db)</h2>
+<p><code>qwenwork.db</code> is an event-sourced OpenCode-shaped schema:</p>
+<pre><code class="language-sql">session(id, project_id, directory, title, model, time_created, time_updated, ...)
+message(id, session_id, time_created, data)
+part(id, message_id, session_id, time_created, data)
+event(id, aggregate_id, seq, type, data)</code></pre>
+<p><code>message.data</code> is JSON with <code>role</code> (<code>user</code>, <code>assistant</code>), <code>time.created</code> (milliseconds) and, for assistant rows, <code>modelID</code>, <code>providerID</code>, <code>tokens</code>. <code>part.data</code> is JSON with <code>type</code> (<code>text</code>, <code>reasoning</code>, <code>tool</code>, <code>step-start</code>, <code>step-finish</code>) and <code>text</code> for text and reasoning parts. Only <code>text</code> parts become searchable messages; reasoning, tool state and step markers are excluded. <code>session.title</code> values matching <code>New session - &lt;timestamp&gt;</code> are placeholders and are ignored. Session ids are <code>ses_…</code>-prefixed.</p>
+<h2 id="gen3-sqlite-records-agents-db">gen3 SQLite records (agents.db)</h2>
+<p><code>agents.db</code> holds a conversation in three tables:</p>
+<pre><code class="language-sql">chats(id, name, project_id, created_at, updated_at, archived_at, worktree_path, deleted_at, ...)
+sub_chats(id, chat_id, session_id, mode, messages, created_at, updated_at, model_level, ext, ...)
+messages(id, message_id, chat_id, sub_chat_id, sequence, role, parts, metadata, searchable_text, created_at, updated_at)</code></pre>
+<p><code>chats</code> is the UI conversation: <code>name</code> is the title deja indexes, <code>created_at</code>/<code>updated_at</code> are <strong>unix seconds</strong>, and <code>deleted_at</code>/<code>archived_at</code> are the app&#39;s own tombstones — chats stamped with either are skipped, and a chat with no messages is skipped too. <code>sub_chats.session_id</code> is the SDK session uuid that names the gen1 JSONL file, so a chat whose sub-chat carries one is indexed under that uuid; a chat with zero or several sub-chats (or an empty <code>session_id</code>) falls back to its own <code>chats.id</code>.</p>
+<p><code>messages.parts</code> is an AI SDK v5 UIMessage part array. The vocabulary deja reads:</p>
+<ul>
+<li><code>text</code> — the spoken words; non-blank text parts of one message are joined. A user part that is a <code>&lt;system…&gt;</code> envelope or nothing but <code>@[image:…]</code> placeholders is harness-injected and skipped.</li>
+<li><code>tool-&lt;Name&gt;</code> — one tool call. <code>toolName</code> (or the type suffix) is counted into <code>tool_calls</code>, and <code>state == &#34;output-error&#34;</code> into <code>tool_errors</code>. <code>tool-Thinking</code> is the reasoning channel (its <code>input.text</code>), not a call the agent made, so it is neither counted nor indexed.</li>
+<li><code>data-image</code>, <code>artifact</code>, <code>step-start</code> and unknown types stay silent: no searchable text and no tool count.</li>
+</ul>
+<p><code>metadata.modelId</code> records the model per message; the last non-empty one across the session wins (<code>unknown</code> is the store&#39;s placeholder and is ignored). <code>worktree_path</code> is Qwen Work&#39;s internal task workspace under <code>.qwenworkcn</code> for ordinary app chats, so it goes through the same project rule the JSONL reader uses and falls back to the unnamed project rather than exposing the internal slug.</p>
+<h2 id="jsonl-records">JSONL records</h2>
+<p>The JSONL lines are Claude Code-shaped, with <code>type</code>, <code>sessionId</code>, <code>timestamp</code>, <code>uuid</code>, <code>parentUuid</code>, <code>cwd</code>, <code>message.role</code> and <code>message.content</code> blocks (<code>text</code>, <code>thinking</code>, <code>tool_use</code>, <code>tool_result</code>). Qwen Work-specific differences:</p>
+<ul>
+<li><code>user</code> records put the human&#39;s original wording in <code>humanInput.text</code>; <code>message.content</code> wraps it with <code>&lt;system-reminder&gt;</code> blocks. When <code>humanInput</code> is present it is the human turn; without it a <code>user</code> record is a <code>tool_result</code> carrier.</li>
+<li><code>workspace-directories</code> (usually the first line) holds <code>directories[]</code>; entry 0 is a temporary workspace under <code>.qwenworkcn</code>, and the first entry outside <code>.qwenworkcn</code>/<code>.qwenwork</code> is the user&#39;s selected project folder. That directory sets <code>Project</code>; the slug folder name is never used.</li>
+<li><code>runtime-config</code>, <code>active-leaf</code>, <code>last-prompt</code>, <code>file-history-snapshot</code> and <code>attachment</code> records are skipped.</li>
+</ul>
+<pre><code class="language-json">{&#34;type&#34;:&#34;user&#34;,&#34;sessionId&#34;:&#34;synthetic-1&#34;,&#34;timestamp&#34;:&#34;2026-12-20T09:00:00Z&#34;,&#34;humanInput&#34;:{&#34;text&#34;:&#34;Fix the retry loop.&#34;},&#34;message&#34;:{&#34;role&#34;:&#34;user&#34;,&#34;content&#34;:[{&#34;type&#34;:&#34;text&#34;,&#34;text&#34;:&#34;&lt;system-reminder&gt;context&lt;/system-reminder&gt;&#34;}]}}</code></pre>
+<h2 id="how-the-generations-fold-together">How the generations fold together</h2>
+<p>All three readers are registered under the one <code>qwenwork</code> harness, as kinds <code>qwenwork</code> (JSONL), <code>qwenwork-db</code> (qwenwork.db) and <code>qwenwork-agents</code> (agents.db). The matchers do not claim each other&#39;s files: the JSONL matcher is rooted under <code>projects/</code>, <code>qwenwork-db</code> matches <code>qwenwork.db</code> under a configured root, and <code>qwenwork-agents</code> matches <code>agents.db</code> sitting directly in one of the two app-data <code>data</code> directories.</p>
+<p>Where a conversation arrives under one id from more than one generation, the index folds the copies: the gen1 JSONL file is named after the session uuid that agents.db stores as <code>sub_chats.session_id</code>, so those pairs share the key <code>qwenwork:&lt;uuid&gt;</code> and agents.db owns the row (the newer, complete copy), with the JSONL recorded as a copy beside it. qwenwork.db&#39;s <code>ses_…</code> ids do not meet the other generations&#39; ids (its nine session directories match nine of the fifteen worktree paths recorded in agents.db, under different keys), so a gen2 row keeps its own key rather than being merged away. Keeping all three is deliberate: no generation is dropped, and a generation whose ids do not meet the others is still searchable on its own.</p>
+<h2 id="wiring">Wiring</h2>
+<ul>
+<li><strong>MCP, auto-recall, skills, commands, resume, handoff:</strong> not wired on Qwen Work CN 2.9.1. No hook, MCP config or CLI resume entry point was verified on this installation; installing into <code>~/.qwen/settings.json</code> would modify Qwen Code instead.</li>
+<li>The reader is registered as harness <code>qwenwork</code>, separate from <code>qwen</code> (Qwen Code), so searches and stats can tell the two products apart.</li>
+</ul>
+<h2 id="known-quirks-and-drift">Known quirks and drift</h2>
+<ul>
+<li>Both SQLite stores are live while the app runs; deja reads them through <code>sqlite3 -readonly</code>.</li>
+<li>Real-machine counts on this install (2026-12-27): 3 legacy JSONL files; 9 qwenwork.db sessions (23 messages); 15 agents.db chats, 14 of them holding messages (28 messages across 14 chats; one chat with none is skipped). The three JSONL files&#39; uuids equal three agents.db sub-chat session ids, so the loaded set folds to 23 distinct keys from 26 parsed sessions.</li>
+<li>On this machine every real qwenwork.db title is the <code>New session - &lt;timestamp&gt;</code> placeholder; agents.db chats carry real titles.</li>
+<li><code>host-agent-responses.db</code>, <code>app-data/host-content.db</code> and the daily log JSONLs are not conversation stores.</li>
+<li>A JSONL line can be truncated while being written; malformed lines are skipped.</li>
+</ul>
+<p><strong>Last verified:</strong> 2026-12-27</p>
+
+<hr>
+<p>deja reads this format and 55 others, and turns what it finds into memory your
+agents can search. See the <a href="../guide/harnesses.html">harness matrix</a> for what is
+wired where, or <a href="../guide/getting-started.html">install it</a> and search your own
+history.</p>
+<p class="star-cta">Found this useful? <a href="https://github.com/vshulcz/deja-vu">Star deja-vu on GitHub</a>.</p>
+</article>
+</div>
+</div>
+<footer>deja-vu is MIT-licensed and runs on your machine. <a href="https://github.com/vshulcz/deja-vu">Source on GitHub</a> · <a href="../">Home</a></footer>
+<script src="../assets/guide.js" defer></script>
+</body>
+</html>

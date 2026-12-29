@@ -394,9 +394,12 @@ func doctorSQLite3() doctorComponent {
 }
 
 // storeNeedsSQLite3 names the harnesses deja reads through the sqlite3 CLI.
+// qwenwork belongs here even though its JSONL transcripts and qwenwork.db
+// mirror read without the tool: the app-data agents.db does not, so a parse
+// that could not run is a missing tool, not a changed format (#792).
 func storeNeedsSQLite3(name string) bool {
 	switch name {
-	case "opencode", "cursor", "grok", "hermes", "goose", "zed", "kilocode", "zcode", "mimo", "teleagent", "omnigent", "orca", "zenflow":
+	case "opencode", "cursor", "grok", "hermes", "goose", "zed", "kilocode", "zcode", "mimo", "teleagent", "omnigent", "orca", "zenflow", "qwenwork":
 		return true
 	}
 	return false
@@ -465,6 +468,7 @@ func doctorStoreChecks() []doctorStoreCheck {
 		{"grok", []string{filepath.Join(sources.GrokRoot(), "sessions")}, sources.GrokSessionFiles, sources.ParseGrokFile},
 		{"hermes", []string{sources.HermesHome(), sources.HermesProfilesRoot()}, sources.HermesSessionFiles, parseDoctorHermes},
 		{"qwen", []string{filepath.Join(sources.QwenRoot(), "projects")}, sources.QwenSessionFiles, sources.ParseQwenFile},
+		{"qwenwork", append(append([]string{}, sources.QwenWorkRoots()...), sources.QwenWorkAppDataDirs()...), sources.QwenWorkFiles, parseDoctorQwenWork},
 		{"gigacode", []string{filepath.Join(sources.GigaCodeRoot(), "projects")}, sources.GigaCodeSessionFiles, sources.ParseGigaCodeFile},
 		{"qoder", []string{filepath.Join(sources.QoderRoot(), "projects")}, sources.QoderSessionFiles, sources.ParseQoderFile},
 		// The CLI transcripts and the IDE 4.x conversation indexes are one
@@ -715,6 +719,22 @@ func parseDoctorCursor(path string) ([]model.Session, error) {
 		return sources.ParseCursorDBNewest(path)
 	}
 	return sources.ParseCursorTranscript(path)
+}
+
+func parseDoctorQwenWork(path string) ([]model.Session, error) {
+	// The dispatch matches the store name ignoring case, like the registry's
+	// QwenWork{DB,Agents}Match and QwenWorkFiles list, which return the file's
+	// real spelling: a store someone renamed (QWENWORK.DB, Agents.db) must be
+	// probed with its SQLite reader, not fall through to the JSONL one, which
+	// reads a database file as malformed text.
+	base := strings.ToLower(filepath.Base(path))
+	switch base {
+	case "agents.db":
+		return sources.ParseQwenWorkAgentsNewest(path)
+	case "qwenwork.db":
+		return sources.ParseQwenWorkNewest(path)
+	}
+	return sources.ParseQwenWorkFile(path)
 }
 
 func parseDoctorGoose(path string) ([]model.Session, error) {

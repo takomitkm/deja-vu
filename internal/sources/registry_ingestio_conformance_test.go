@@ -330,6 +330,32 @@ func ingestioConformanceSpecs() map[string]ingestioKindSpec {
 					filepath.Join("proj", "chats", "s1.JSONL")
 			},
 		},
+		"qwenwork/qwenwork": {
+			setup: func(t *testing.T, tmp string) (string, string, string) {
+				t.Helper()
+				root := filepath.Join(tmp, "qwenwork")
+				t.Setenv("DEJA_QWENWORK_ROOTS", root)
+				return filepath.Join(root, "projects"),
+					filepath.Join("slug", "s1.jsonl"),
+					filepath.Join("slug", "s1.JSONL")
+			},
+		},
+		"qwenwork/qwenwork-db": {
+			setup: func(t *testing.T, tmp string) (string, string, string) {
+				t.Helper()
+				root := filepath.Join(tmp, "qwenwork")
+				t.Setenv("DEJA_QWENWORK_ROOTS", root)
+				return root, filepath.Join(".harness", "flash-cli", "qwenwork", "qwenwork.db"), ""
+			},
+		},
+		"qwenwork/qwenwork-agents": {
+			setup: func(t *testing.T, tmp string) (string, string, string) {
+				t.Helper()
+				base := filepath.Join(tmp, "qw-appdata")
+				t.Setenv("DEJA_QWENWORK_APPDATA", base)
+				return filepath.Join(base, "QwenWorkCN", "data"), "agents.db", ""
+			},
+		},
 		"gigacode/gigacode": {
 			setup: func(t *testing.T, tmp string) (string, string, string) {
 				t.Helper()

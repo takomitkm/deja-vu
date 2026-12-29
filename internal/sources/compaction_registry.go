@@ -650,6 +650,7 @@ var compactionPlanBuilders = map[string]func(id string, safeID bool) compactionS
 	"hermes":       compactionPlanHermes,
 	"goose":        compactionPlanGoose,
 	"qwen":         compactionPlanQwen,
+	"qwenwork":     compactionPlanQwenWork,
 	"gigacode":     compactionPlanGigaCode,
 	"qoder":        compactionPlanQoder,
 	"kimi":         compactionPlanKimi,
@@ -881,6 +882,31 @@ func compactionPlanGoose(id string, safeID bool) compactionSearchPlan {
 
 func compactionPlanQwen(id string, safeID bool) compactionSearchPlan {
 	return compactionPlanQwenFamily(QwenRoot(), id, safeID)
+}
+
+func compactionPlanQwenWork(id string, safeID bool) compactionSearchPlan {
+	// Both SQLite stores live outside the projects/ JSONL walk: agents.db
+	// under the app-data directory, qwenwork.db under the root's .harness or
+	// v2 identity tree. They are named as opaque db paths (the way zed, kiro
+	// and openclaw do): a session read there has only its id to match on, and
+	// the candidate is probed by id rather than parsed whole.
+	p := compactionSearchPlan{dbs: append(QwenWorkAgentsDBs(), QwenWorkDBs()...)}
+	if !safeID {
+		return p
+	}
+	var shallow []compactionShallowSpec
+	for _, root := range QwenWorkRoots() {
+		// Legacy gen1 transcripts live one slug level under each root's
+		// projects directory: projects/<slug>/<id>.jsonl. findShallow reads
+		// projects/ and checks that single relative file per slug, keeping the
+		// lookup bounded.
+		shallow = append(shallow, compactionShallowSpec{
+			dir:  filepath.Join(root, "projects"),
+			rels: []string{id + ".jsonl"},
+		})
+	}
+	p.shallow = shallow
+	return p
 }
 
 func compactionPlanGigaCode(id string, safeID bool) compactionSearchPlan {
@@ -1410,6 +1436,15 @@ func compactionDBContainsID(harness, path, id string) (checked, found bool) {
 		queries = []string{`select 1 from agent_session_records where session_id='` + esc + `' limit 1`}
 	case "zenflow":
 		queries = []string{`select 1 from chats where cast(id as text)='` + esc + `' limit 1`}
+	case "qwenwork":
+		// qwenwork.db keys sessions by session.id; agents.db names a chat by
+		// its own id or, when it has one runtime, sub_chats.session_id. Each
+		// query is tried in turn, and a store without the table simply skips.
+		queries = []string{
+			`select 1 from session where id='` + esc + `' limit 1`,
+			`select 1 from chats where id='` + esc + `' limit 1`,
+			`select 1 from sub_chats where session_id='` + esc + `' limit 1`,
+		}
 	case "zed":
 		queries = []string{`select 1 from threads where id='` + esc + `' limit 1`}
 	case "kiro":

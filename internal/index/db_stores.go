@@ -83,6 +83,7 @@ func stampDatabaseStores(files map[string]FileState, sessions map[string]Session
 	stampAll("openclaw", sources.OpenClawAgentDBs())
 	stampAll("crush", sources.CrushDBs())
 	stampAll("teleagent", sources.TeleAgentSessionFiles())
+	stampAll("qwenwork", append(sources.QwenWorkAgentsDBs(), sources.QwenWorkDBs()...))
 	if cm := sources.ClaudeMemDBPath(); cm != "" {
 		setStoreLastUpdated(files, sessions, "claude", cm)
 	}
