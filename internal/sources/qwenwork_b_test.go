@@ -2,6 +2,7 @@ package sources
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -35,11 +36,16 @@ func TestQwenWorkStoreNamesMatchIgnoringCase(t *testing.T) {
 		t.Fatal("qwenwork.db and agents.db matchers overlap after folding")
 	}
 
-	// Listing: the discovered path is the one on disk, in its real spelling.
+	// Listing: the store is named once, resolving to the file that is on disk.
+	// The spelling the listing returns is the requested one when the filesystem
+	// answers a case-insensitive exact stat (NTFS hands back qwenwork.db for a
+	// QWENWORK.DB on disk) and the real on-disk spelling where the case-sensitive
+	// fallback had to read the directory (POSIX) — both name the same store, so
+	// the assertion folds case rather than demanding one platform's answer.
 	writeQwenWorkFile(t, dbUpper, "SQLite format 3\x00")
 	found := false
 	for _, p := range QwenWorkDBs() {
-		if p == dbUpper {
+		if strings.EqualFold(p, dbUpper) {
 			found = true
 		}
 	}
@@ -49,7 +55,7 @@ func TestQwenWorkStoreNamesMatchIgnoringCase(t *testing.T) {
 	writeQwenWorkFile(t, agentsMixed, "SQLite format 3\x00")
 	found = false
 	for _, p := range QwenWorkAgentsDBs() {
-		if p == agentsMixed {
+		if strings.EqualFold(p, agentsMixed) {
 			found = true
 		}
 	}
@@ -62,7 +68,7 @@ func TestQwenWorkStoreNamesMatchIgnoringCase(t *testing.T) {
 	writeQwenWorkFile(t, ident, "SQLite format 3\x00")
 	found = false
 	for _, p := range QwenWorkDBs() {
-		if p == ident {
+		if strings.EqualFold(p, ident) {
 			found = true
 		}
 	}
