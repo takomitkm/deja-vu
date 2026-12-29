@@ -5,9 +5,11 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path"
 	"path/filepath"
 	"runtime"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -106,6 +108,15 @@ func autoclawDefaultRoots(goos, home, appdata, xdgConfig string) []string {
 // recently used. Both the account-sharded layout and the older single-store
 // layout are covered under each root; a corrupted account is isolated by the
 // reader, not by discovery.
+//
+// The accounts/ listing is bounded: AutoClaw writes one directory per logged-in
+// account, so a real install holds a handful and the count is not a
+// conversation-volume surface. It is capped anyway so a hand-planted or
+// corrupted accounts/ directory with an unbounded number of entries cannot make
+// discovery materialise the whole listing — the entries past the cap are simply
+// not opened, and the newest-first sort applies to what was found within it.
+// The bound reuses the number the repo already uses for "how many of a store's
+// things one read will name" (opencodeSetCap and friends, autoclawMetaRowCap).
 func AutoClawDBs() []string {
 	roots := AutoClawRoots()
 	if len(roots) == 0 {
@@ -130,13 +141,8 @@ func AutoClawDBs() []string {
 			found = append(found, candidate{db, fi.ModTime()})
 		}
 		add(filepath.Join(root, "runtime", "runtime.sqlite"))
-		accounts := filepath.Join(root, "accounts")
-		if entries, err := os.ReadDir(accounts); err == nil {
-			for _, e := range entries {
-				if e.IsDir() && autoclawAccountKey(e.Name()) {
-					add(filepath.Join(accounts, e.Name(), "runtime", "runtime.sqlite"))
-				}
-			}
+		for _, name := range autoclawAccountDirs(filepath.Join(root, "accounts")) {
+			add(filepath.Join(root, "accounts", name, "runtime", "runtime.sqlite"))
 		}
 	}
 	sort.Slice(found, func(i, j int) bool {
@@ -152,27 +158,112 @@ func AutoClawDBs() []string {
 	return out
 }
 
+// autoclawAccountDirs names the account-keyed directories under a root's
+// accounts/, up to autoclawAccountCap of them.
+//
+// os.ReadDir materialises the whole listing first, so a directory planted with a
+// huge number of entries would be fully read before anything could stop it; the
+// file handle is read in batches here instead (the shape manifest_health.go's
+// hasBucketFile uses) so only what the cap needs is ever held.
+func autoclawAccountDirs(accounts string) []string {
+	f, err := os.Open(accounts)
+	if err != nil {
+		return nil
+	}
+	defer func() { _ = f.Close() }()
+	var out []string
+	for len(out) < autoclawAccountCap {
+		entries, readErr := f.ReadDir(64)
+		for _, e := range entries {
+			if e.IsDir() && autoclawAccountKey(e.Name()) {
+				out = append(out, e.Name())
+				if len(out) >= autoclawAccountCap {
+					break
+				}
+			}
+		}
+		// A short batch with no error is still the end of the directory; an
+		// error after some entries leaves those read rather than nothing.
+		if len(entries) == 0 || readErr != nil {
+			break
+		}
+	}
+	return out
+}
+
 // autoclawDBPath reports whether p is a runtime.sqlite directly under the
 // root/runtime or under root/accounts/<account>/runtime — never a sibling
 // root with a shared prefix.
 func autoclawDBPath(p, root string) bool {
-	if root == "" || !strings.EqualFold(filepath.Base(p), "runtime.sqlite") {
+	return autoclawDBPathFor(runtime.GOOS, p, root)
+}
+
+// autoclawDBPathFor answers autoclawDBPath for an explicit host OS, so the
+// Windows comparison is testable from a POSIX runner — the shape
+// underJoyClawStateFor uses (joyclaw.go).
+//
+// The shape checks run on slash-canonicalised strings rather than on the
+// platform's filepath package, because that is what makes the answer
+// platform-independent in the code paths that matter: on Windows both sides are
+// folded with EqualFold, since the filesystem there is case-insensitive. The
+// store's root comes from APPDATA and its account keys from a directory
+// listing, and a relocated store or a hand-written DEJA_AUTOCLAW_ROOT may spell
+// the same directory in another case (C:\Users\X\APPDATA\Roaming\AutoClaw, or an
+// account key in upper case) — while the file name and the "runtime" directory
+// beside these two checks already folded case with EqualFold. A byte-exact root
+// compare was the one place that could reject the store's own parent and so
+// leave an account AutoClaw wrote unread.
+//
+// POSIX keeps the compare exact: /AutoClaw and /autoclaw are two directories
+// there, and folding would claim a sibling store.
+func autoclawDBPathFor(goos, p, root string) bool {
+	if root == "" {
 		return false
 	}
-	parent := filepath.Dir(p)
-	if !strings.EqualFold(filepath.Base(parent), "runtime") {
+	canon := func(s string) string {
+		if goos == "windows" {
+			s = slashed(s)
+		} else {
+			s = filepath.ToSlash(s)
+		}
+		return path.Clean(s)
+	}
+	same := func(a, b string) bool {
+		if goos == "windows" {
+			return strings.EqualFold(a, b)
+		}
+		return a == b
+	}
+	clean, cleanRoot := canon(p), canon(root)
+	if !strings.EqualFold(path.Base(clean), "runtime.sqlite") {
 		return false
 	}
-	if parent == filepath.Join(root, "runtime") {
+	parent := path.Dir(clean)
+	if !strings.EqualFold(path.Base(parent), "runtime") {
+		return false
+	}
+	// path.Join, not a concatenation: a root spelled "/" or "C:\" cleans to a
+	// trailing separator, and "//runtime" would not equal the "/runtime" the
+	// path side yields.
+	if same(parent, path.Join(cleanRoot, "runtime")) {
 		return true
 	}
-	account := filepath.Base(filepath.Dir(parent))
+	account := path.Base(path.Dir(parent))
 	if account == "" || account == "." || account == ".." || !autoclawAccountKey(account) {
 		return false
 	}
 	// The account lives directly under <root>/accounts/<key>/runtime.
-	return filepath.Dir(filepath.Dir(parent)) == filepath.Join(root, "accounts")
+	return same(path.Dir(path.Dir(parent)), path.Join(cleanRoot, "accounts"))
 }
+
+// autoclawAccountCap bounds how many account directories AutoClawDBs will open
+// under one root's accounts/. AutoClaw writes one per logged-in account, so a
+// real machine has a handful; the cap is a backstop against a planted or
+// corrupted directory, not a limit anyone's history reaches. It reuses the
+// number this repo uses elsewhere for how many of a store's things one listing
+// reads (the *SetCap family, autoclawMetaRowCap). A variable so a test can drive
+// the boundary without creating two thousand directories.
+var autoclawAccountCap = 2000
 
 // autoclawAccountKey reports whether name is the 64-hex account key AutoClaw
 // uses under accounts/. Requiring it keeps a sibling directory with a similar
@@ -219,10 +310,114 @@ func LoadAutoClaw() []model.Session {
 	return all
 }
 
+// autoclawMetaRowCap bounds the work_sessions rows one read of a store takes.
+//
+// The metadata query was unbounded: it selected every live session, sqliteOutput
+// buffered the whole answer, and the reader held one map entry per session — so a
+// store's cost grew with its session count a second time, beside the entry stream.
+// It is now clipped per title, capped in rows, and — for a bounded read that
+// carries a where (the since and newest paths) — scoped to the sessions that read
+// touches, so the newest probe pulls one conversation's metadata rather than the
+// account's. The reader uses a metadata row for no session the entry stream skipped
+// anyway: one with no entries parses to zero messages and is dropped, one under a
+// soft-deleted row is excluded by autoclawLiveFilter.
+//
+// 2000 is the number this repository already uses for exactly this question — how
+// many sessions one database read will name (opencodeSetCap, gooseSetCap,
+// hermesSetCap, openclawSetCap). A variable so a test can drive the boundary
+// without seeding two thousand sessions.
+var autoclawMetaRowCap = 2000
+
+// autoclawMetaTitleChars bounds one title out of the metadata query. The index
+// truncates a title to 60 runes for every surface it prints, so the megabyte a
+// store could hold in one title column buys nothing — and dragging a value across
+// the pipe is what makes a store read slow, which is why opencode clips its text
+// the same way (opencode.go substr). The row cap times this clip bounds the bytes
+// the buffered metadata answer can reach.
+const autoclawMetaTitleChars = 1024
+
+// autoclawMetaQuery reads session metadata and the primary workspace folder,
+// clipped and capped, with every optional column guarded so a schema drift cannot
+// take the store down. workspace_root on work_runs is the more precise cwd when
+// present.
+//
+// A full read (where == "") filters only on deleted_at and lets the row cap bound
+// it: the entry stream reads every live session anyway, and pulling the whole
+// session_id set from neutral_session_entries first would be a second scan of the
+// larger table for nothing. A bounded read (since, newest) additionally restricts
+// the set to the sessions its own entry filter names — riding the identical
+// autoclawLiveFilter so the two agree — so the newest probe reads one session's
+// metadata, not the account's.
+//
+// limit is cap+1 so the reader can tell "at most cap sessions" from "more, the tail
+// is truncated" without a second query. The order is by rowid — insertion order for
+// this table, so no sort — keeping the newest-created sessions, which is what a
+// capped read should prefer to a store's first conversations.
+func autoclawMetaQuery(where string) string {
+	q := `select json_object('id',cast(s.session_id as text),` +
+		`'title',substr(coalesce(cast(s.title as text),''),1,` + strconv.Itoa(autoclawMetaTitleChars) + `),` +
+		`'created_at',coalesce(cast(s.created_at as text),''),` +
+		`'updated_at',coalesce(cast(s.updated_at as text),''),` +
+		`'folder',coalesce((select cast(w.folder_path as text) from work_workspace_folders w ` +
+		`where w.workspace_id = s.workspace_id order by w.is_primary desc, w.folder_path limit 1),` +
+		`coalesce((select cast(r.workspace_root as text) from work_runs r ` +
+		`where r.session_id = s.session_id and r.workspace_root is not null and r.workspace_root <> '' ` +
+		`order by r.accept_order limit 1),''))) ` +
+		`from work_sessions s where s.deleted_at is null`
+	if where != "" {
+		q += ` and s.session_id in (select e.session_id from neutral_session_entries e` +
+			` where ` + autoclawLiveFilter + ` and (` + where + `))`
+	}
+	return q + ` order by s.rowid desc limit ` + strconv.Itoa(autoclawMetaRowCap+1)
+}
+
+// noteAutoClawMetaTruncated records that a store's metadata read stopped at the row
+// cap: the sessions past it still index their conversation (the entry stream is
+// untouched), only their title and workspace folder are not read. Said through the
+// per-store diagnostics, which index narrates as skipped records and doctor carries
+// in --json, rather than left silent (#814, #4341).
+func noteAutoClawMetaTruncated(db string) {
+	diagUnusableRecord(db, "metadata", fmt.Sprintf(
+		"more than %d sessions; metadata capped, titles for the oldest not read",
+		autoclawMetaRowCap))
+}
+
 // ParseAutoClawDB reads sessions from one AutoClaw runtime.sqlite.
 func ParseAutoClawDB(db string) ([]model.Session, error) {
 	return parseAutoClawDBWhere(db, "")
 }
+
+// ParseAutoClawDBNewest reads only the session holding the newest committed
+// entry, the way ParseGooseNewest and ParseCursorDBNewest answer the one question
+// doctor asks of a store — does it parse — without dumping it. The full reader
+// hands every payload row of every account over the pipe and JSON decodes it; on
+// a store of a few thousand entries with full turn bodies that is seconds of an
+// already-slow report (the same lesson opencode learned, where one probe of a
+// multi-gigabyte store cost 6.5 of 8 seconds). Here the streamed payloads are one
+// conversation's, and the metadata read carries its own row cap
+// (autoclawMetaRowCap).
+func ParseAutoClawDBNewest(db string) ([]model.Session, error) {
+	return parseAutoClawDBWhere(db, autoclawNewestWhere)
+}
+
+// autoclawNewestWhere names the session of the newest committed entry so the
+// probe reads one conversation instead of the whole account. It orders by
+// rowid, not by committed_at: neutral_session_entries is append-only, so the
+// highest rowid is the last entry AutoClaw committed, and picking it is an
+// index seek (the shape goose and hermes take with "order by id desc limit 1").
+// Ordering by the timestamp instead would sort the whole entry table by a
+// strftime just to name one row — the full-store scan the probe exists to
+// avoid.
+//
+// The deletion guard is spelled again inside the subquery because the entry
+// stream's own autoclawLiveFilter drops a deleted session's rows only
+// downstream: without it, the newest entry of a store whose last session was
+// deleted would name that session, and doctor would read zero sessions from a
+// store that parses fine.
+const autoclawNewestWhere = `e.session_id = (select e2.session_id from neutral_session_entries e2` +
+	` where not exists (select 1 from work_sessions ds2` +
+	` where ds2.session_id = e2.session_id and ds2.deleted_at is not null)` +
+	` order by e2.rowid desc limit 1)`
 
 // autoclawLiveFilter excludes the entries of a soft-deleted session. AutoClaw
 // marks a deletion on work_sessions rather than removing the row, and the entry
@@ -243,10 +438,42 @@ func ParseAutoClawDBSince(db string, t time.Time) ([]model.Session, error) {
 	if t.IsZero() {
 		return ParseAutoClawDB(db)
 	}
-	cutoff := sqlEscape(t.Add(-time.Second).UTC().Format(time.RFC3339Nano))
-	return parseAutoClawDBWhere(db,
-		`(e.session_id in (select session_id from neutral_session_entries where committed_at > '`+cutoff+`')`+
-			` or e.session_id in (select session_id from work_sessions where updated_at > '`+cutoff+`'))`)
+	return parseAutoClawDBWhere(db, autoclawSinceWhere(t))
+}
+
+// autoclawClock is the SQLite expression that puts one timestamp column on the
+// UTC millisecond grid deja compares against. Written as a prefix so a query
+// reads `autoclawClock + "committed_at)"`.
+const autoclawClock = `strftime('%Y-%m-%dT%H:%M:%f',`
+
+// autoclawSinceWhere filters committed_at and updated_at without comparing them
+// as text. The column is JavaScript's Date.toISOString, which always carries a
+// three-digit fraction ("…:00.000Z"), while a Go watermark formatted with
+// RFC3339Nano strips its trailing zeros ("…:00Z"): '.' sorts below 'Z', so the
+// same instant read as older, and a store that writes a non-UTC offset —
+// "2026-12-02T19:04:00+08:00" for the minute a whole-second watermark ends at —
+// sorts below a "Z" watermark it is newer than and never reaches the index
+// again. This is the shape #2030 fixed for goose and #2150 for grok.
+//
+// strftime normalises both sides to "YYYY-MM-DDTHH:MM:SS.mmm" in UTC. The
+// function truncates at the millisecond, so the second of backoff the cutoff
+// takes — a whole second, the way crush, hermes and kiro look — is what keeps a
+// sub-millisecond update inside the watermark's own millisecond from being
+// dropped: it is still a full second above the cutoff.
+//
+// A stamp SQLite cannot read normalises to null, and those rows are kept rather
+// than dropped: a store that writes epoch numbers ("1777629600") read as older
+// than every watermark under a text comparison and lost its sessions to the
+// incremental path entirely. An unreadable stamp is a reason to re-read a
+// session, not to hide it.
+func autoclawSinceWhere(t time.Time) string {
+	cutoff := sqlEscape(t.Add(-time.Second).UTC().Format("2006-01-02T15:04:05.000"))
+	entry := autoclawClock + `committed_at)`
+	updated := autoclawClock + `updated_at)`
+	return `(e.session_id in (select session_id from neutral_session_entries where` +
+		` ` + entry + ` is null or ` + entry + ` > '` + cutoff + `')` +
+		` or e.session_id in (select session_id from work_sessions where` +
+		` ` + updated + ` is null or ` + updated + ` > '` + cutoff + `'))`
 }
 
 // autoclawEntryRow is one neutral session entry streamed from SQLite.
@@ -304,13 +531,21 @@ func parseAutoClawDBWhere(db, where string) ([]model.Session, error) {
 	}
 
 	meta := map[string]autoclawMetaRow{}
-	metaOut, err := sqliteOutput(db, autoclawMetaQuery)
+	metaOut, err := sqliteOutput(db, autoclawMetaQuery(where))
 	if err != nil {
 		return nil, schemaChanged("autoclaw", err)
 	}
 	metaRows, err := sqliteObjects[autoclawMetaRow](metaOut)
 	if err != nil {
 		return nil, fmt.Errorf("autoclaw: decode sessions: %w", err)
+	}
+	// The query asks for one row more than the cap, so reaching the cap means the
+	// store holds still more live sessions whose metadata was not read. Their
+	// conversations still index (the entry stream below is not capped); only their
+	// titles and workspace folders are missing, which is a partial read to say so.
+	if len(metaRows) > autoclawMetaRowCap {
+		noteAutoClawMetaTruncated(db)
+		metaRows = metaRows[:autoclawMetaRowCap]
 	}
 	for _, r := range metaRows {
 		if r.ID != "" {
@@ -439,20 +674,6 @@ func parseAutoClawDBWhere(db, where string) ([]model.Session, error) {
 	}
 	return out, nil
 }
-
-// autoclawMetaQuery reads session metadata and the primary workspace folder,
-// with every optional column guarded so a schema drift cannot take the store
-// down. workspace_root on work_runs is the more precise cwd when present.
-const autoclawMetaQuery = `select json_object('id',cast(s.session_id as text),` +
-	`'title',coalesce(cast(s.title as text),''),` +
-	`'created_at',coalesce(cast(s.created_at as text),''),` +
-	`'updated_at',coalesce(cast(s.updated_at as text),''),` +
-	`'folder',coalesce((select cast(w.folder_path as text) from work_workspace_folders w ` +
-	`where w.workspace_id = s.workspace_id order by w.is_primary desc, w.folder_path limit 1),` +
-	`coalesce((select cast(r.workspace_root as text) from work_runs r ` +
-	`where r.session_id = s.session_id and r.workspace_root is not null and r.workspace_root <> '' ` +
-	`order by r.accept_order limit 1),''))) ` +
-	`from work_sessions s where s.deleted_at is null`
 
 // autoclawDBHasSchema reports whether the store names both AutoClaw tables. A
 // probe that cannot run answers true — the way devinDBHasTable answers — so a

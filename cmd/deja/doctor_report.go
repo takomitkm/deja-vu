@@ -456,7 +456,7 @@ func doctorStoreChecks() []doctorStoreCheck {
 		{"codex", sources.CodexRoots(), sources.CodexFiles, parseDoctorCodex},
 		{"codearts", []string{sources.CodeArtsRoot()}, sources.CodeArtsFiles, sources.ParseCodeArtsFile},
 		{"doubao", []string{sources.DoubaoRoot()}, sources.DoubaoFiles, sources.ParseDoubaoFile},
-		{"autoclaw", sources.AutoClawRoots(), sources.AutoClawDBs, sources.ParseAutoClawDB},
+		{"autoclaw", sources.AutoClawRoots(), sources.AutoClawDBs, sources.ParseAutoClawDBNewest},
 		{"trae", []string{sources.TraeRoot()}, sources.TraeFiles, parseDoctorTrae},
 		{"opencode", []string{sources.OpencodeDB()}, func() []string { return presentDoctorFile(sources.OpencodeDB()) }, doctorProbeOpencode},
 		{"aider", aiderPaths, sources.AiderFiles, sources.ParseAiderFile},
